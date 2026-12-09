@@ -1,0 +1,126 @@
+# ============================================================================
+# Скилл «Нормальные формы». Структура единая для всех скиллов (AGENTS.md).
+# ============================================================================
+slug: normal-forms
+title: Нормальные формы (1НФ → 3НФ)
+product: {slug: northwind-wide, name: "Northwind: денормализованная выгрузка", schema: demo_northwind_wide}
+outcome:
+  - {id: o1, task: "Найти нарушение 1НФ (несколько значений в одной ячейке) и предложить декомпозицию до атомарных значений."}
+  - {id: o2, task: "В таблице с составным ключом найти атрибуты, зависящие только от части ключа (нарушение 2НФ), и объяснить их вынос."}
+  - {id: o3, task: "Найти транзитивные зависимости (нарушение 3НФ): атрибуты, определяемые не ключом сущности, а другим атрибутом."}
+  - {id: o4, task: "Предложить полную декомпозицию с ключами и назвать конкретную аномалию обновления, которую она устраняет."}
+  - {id: o5, task: "Отличать факт от атрибута: объяснить, почему цена сделки хранится в позиции заказа, а не только в справочнике товара."}
+theory:
+  intro: >-
+    Реальные выгрузки почти всегда «широкие»: всё в одной таблице. Разберём на
+    такой выгрузке (собрана из Northwind) три первые нормальные формы и цену
+    каждой аномалии.
+  points:
+    - "1НФ — атомарность: в ячейке одно значение. Склейки «товар × количество @ цена» — нарушение."
+    - "2НФ — весь ключ: при составном ключе неключевые атрибуты зависят от ключа целиком, а не от его части."
+    - "3НФ — только ключ: неключевые атрибуты не зависят друг от друга (нет транзитивных зависимостей)."
+    - "Аномалии: вставки (нельзя завести клиента без заказа), обновления (переезд клиента — UPDATE сотен строк), удаления (удаляем заказ — теряем клиента)."
+    - "Факт ≠ атрибут: цена в позиции заказа — факт сделки со своей историей; справочная цена товара — атрибут."
+  example: |
+    demo_northwind_wide.orders_wide:  PK (order_id, line_no)
+      зависимость только от order_id:    customer_*, employee_name, order_date
+      транзитивные зависимости:          customer_name/city <- customer_id,
+                                         category_name <- product_id
+    эталонная декомпозиция — схема demo_northwind.
+exam:
+  max_attempts_per_question: 3
+  questions:
+    - key: q1
+      outcome: o1
+      prompt: |
+        В схеме выгрузки открой таблицу orders_flat и найди заказ {order_id}
+        ({customer}). Объясни, почему эта таблица нарушает 1НФ, и предложи
+        декомпозицию до атомарных значений: какие таблицы и ключи получатся.
+      variants:
+        - {order_id: 10248, customer: "Vins et alcools Chevalier"}
+        - {order_id: 10250, customer: "Hanari Carnes"}
+        - {order_id: 10251, customer: "Victuailles en stock"}
+      reference: |
+        В столбце items склеено несколько позиций («название × количество @ цена»)
+        — в одной ячейке несколько значений, нарушение 1НФ. Декомпозиция:
+        orders (order_id, ...) + order_items (order_id, line_no, product, qty,
+        price) — по строке на позицию.
+      criteria:
+        - {key: finds_1nf, label: "Находит нарушение атомарности в столбце items", required: true, outcome: o1}
+        - {key: proposes_items_table, label: "Предлагает отдельную таблицу позиций с ключом строки", required: true, outcome: o1}
+        - {key: keeps_order_entity, label: "Сохраняет отдельную сущность заказа с ключом", required: false, outcome: o1}
+    - key: q2
+      outcome: o2
+      prompt: |
+        В orders_wide первичный ключ — (order_id, line_no). Возьми заказ
+        {order_id}: какие атрибуты зависят только от order_id, а не от всего
+        ключа, и что с ними нужно сделать?
+      variants:
+        - {order_id: 10248}
+        - {order_id: 10250}
+        - {order_id: 10251}
+      reference: |
+        customer_id, customer_name, customer_city, customer_country,
+        employee_name, order_date, shipper_name зависят только от order_id —
+        нарушение 2НФ. Их выносят в orders (и далее в customers/employees/
+        shippers); в order_items остаются товар, количество, цена.
+      criteria:
+        - {key: finds_partial_deps, label: "Находит атрибуты, зависящие только от части ключа (order_id)", required: true, outcome: o2}
+        - {key: proposes_extraction, label: "Предлагает вынести их в отдельные сущности", required: true, outcome: o2}
+    - key: q3
+      outcome: o3
+      prompt: |
+        В orders_wide найди транзитивные зависимости: атрибуты, которые
+        определяются не ключом строки, а другим атрибутом. Разбери на клиенте
+        {customer_id} ({customer_name}): какие поля во всех его строках придётся
+        менять при переезде клиента и как это исправить?
+      variants:
+        - {customer_id: SAVEA, customer_name: "Save-a-lot Markets"}
+        - {customer_id: ERNSH, customer_name: "Ernst Handel"}
+        - {customer_id: QUICK, customer_name: "QUICK-Stop"}
+      reference: |
+        customer_name, customer_city, customer_country определяются customer_id,
+        а не парой (order_id, line_no); аналогично product_name <- product_id,
+        category_name и supplier_name <- product_id. При переезде
+        {customer_name} — UPDATE всех его строк: аномалия обновления. Исправление:
+        вынос в customers, products, categories, suppliers.
+      criteria:
+        - {key: finds_transitive, label: "Находит атрибуты, определяемые другим атрибутом, а не ключом", required: true, outcome: o3}
+        - {key: proposes_entity_tables, label: "Предлагает вынос в таблицы сущностей (клиент, товар, категория)", required: true, outcome: o3}
+    - key: q4
+      outcome: o4
+      prompt: |
+        Предложи полную декомпозицию orders_wide до 3НФ: перечисли таблицы и их
+        ключи. Затем разбери случай «{anomaly}»: назови конкретную аномалию
+        обновления в текущей структуре и объясни, как декомпозиция её устраняет.
+      variants:
+        - {anomaly: "клиент переезжает — город меняется во всех его строках"}
+        - {anomaly: "категория меняет название — оно повторяется в каждой строке её товаров"}
+        - {anomaly: "поставщик переименовался — имя дублируется в строках всех его товаров"}
+      reference: |
+        Таблицы: orders (order_id), order_items (order_id, line_no), customers
+        (customer_id), employees (employee_id), shippers (shipper_id), products
+        (product_id), categories (category_id), suppliers (supplier_id).
+        Случай «{anomaly}»: без декомпозиции один UPDATE затрагивает сотни строк
+        и рискует оставить рассинхрон; после — одна строка в своей таблице.
+      criteria:
+        - {key: full_decomposition, label: "Перечисляет сущности с ключами, соответствуя эталону Northwind", required: true, outcome: o4}
+        - {key: names_anomaly, label: "Описывает конкретную аномалию обновления для своего случая", required: true, outcome: o4}
+    - key: q5
+      outcome: o5
+      prompt: |
+        В orders_wide у каждой позиции есть unit_price, хотя у товара «{product}»
+        есть своя цена в справочнике. Почему цену нельзя «просто удалить» из
+        позиций? Объясни разницу между фактом и атрибутом.
+      variants:
+        - {product: Queso Cabrales}
+        - {product: Chang}
+        - {product: Tofu}
+      reference: |
+        unit_price — факт конкретной сделки: цена согласована на момент продажи,
+        меняется со временим, её история нужна отчётам. Цена в справочнике —
+        текущий атрибут товара. Удаление цены из позиции уничтожило бы историю
+        сделок; это не дублирование, а разные сущности.
+      criteria:
+        - {key: fact_vs_attribute, label: "Различает факт сделки и атрибут товара", required: true, outcome: o5}
+        - {key: mentions_history, label: "Упоминает историю/время как причину хранить цену в позиции", required: false, outcome: o5}

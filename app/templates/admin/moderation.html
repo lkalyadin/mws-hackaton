@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Модерация — Админка{% endblock %}
+{% block content %}
+<div class="admin-nav">
+  <a href="/admin">Сводка</a>
+  <a href="/admin/attempts">Попытки</a>
+  <a href="/admin/moderation">Модерация</a>
+  <a href="/admin/employees">Сотрудники</a>
+  <a href="/admin/routes">Модели</a>
+  <a href="/admin/settings">Настройки</a>
+</div>
+<h1>Очередь модерации</h1>
+<p class="muted">Флаг — это сигнал decision-модели, а не инцидент. Подтверждай только после просмотра.</p>
+{% for row in rows %}
+<div class="card moderation-row">
+  <div class="muted small">{{ row.created_at.strftime('%d.%m %H:%M') }} · {{ row.full_name }} · {{ row.skill_title }} · попытка <a href="/admin/attempts/{{ row.attempt_id }}">#{{ row.attempt_id }}</a></div>
+  <div class="moderation-text">{{ row.content }}</div>
+  <div class="muted small">intent: {{ row.intent }} · флаг: {{ row.moderation }} · {{ row.reason_code }}</div>
+  <div class="actions">
+    <form method="post" action="/admin/moderation/{{ row.id }}" class="inline">
+      <input type="hidden" name="verdict" value="confirmed">
+      <button class="btn danger" type="submit">Подтвердить нарушение</button>
+    </form>
+    <form method="post" action="/admin/moderation/{{ row.id }}" class="inline">
+      <input type="hidden" name="verdict" value="dismissed">
+      <button class="btn" type="submit">Отклонить флаг</button>
+    </form>
+    {% if row.verdict %}<span class="chip">{{ 'подтверждено' if row.verdict == 'confirmed' else 'отклонено' }}</span>{% endif %}
+  </div>
+</div>
+{% else %}
+<div class="card"><p class="muted">Очередь пуста.</p></div>
+{% endfor %}
+{% endblock %}

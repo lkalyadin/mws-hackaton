@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Вход — Тренажёр навыков{% endblock %}
+{% block content %}
+<div class="card login-card">
+  <h1>Тренажёр навыков</h1>
+  <div class="mvp-note">
+    <strong>Это MVP.</strong> Введите свой логин — по нему будет храниться статистика
+    прохождения курсов. Пароль не нужен.
+  </div>
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/login" class="stack">
+    <label>Логин
+      <input type="text" name="login" value="{{ login or '' }}" autocomplete="username" required autofocus {% if need_password %}readonly{% endif %}>
+    </label>
+    {% if need_password %}
+    <label>Пароль администратора
+      <input type="password" name="password" autocomplete="current-password" required autofocus>
+    </label>
+    {% endif %}
+    <button type="submit" class="btn primary">{% if need_password %}Войти в админку{% else %}Продолжить{% endif %}</button>
+  </form>
+  <p class="muted small" style="margin-top:12px">
+    Для входа в админку введите логин <code>admin</code> — появится запрос пароля.
+  </p>
+</div>
+{% endblock %}

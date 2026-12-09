@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Попытка #{{ attempt.id }} — Админка{% endblock %}
+{% block content %}
+<div class="admin-nav">
+  <a href="/admin">Сводка</a>
+  <a href="/admin/attempts">Попытки</a>
+  <a href="/admin/moderation">Модерация</a>
+  <a href="/admin/employees">Сотрудники</a>
+  <a href="/admin/routes">Модели</a>
+  <a href="/admin/settings">Настройки</a>
+</div>
+<h1>Попытка #{{ attempt.id }}</h1>
+<div class="card">
+  <table class="table">
+    <tr><td>Сотрудник</td><td>{{ attempt.full_name }} ({{ attempt.login }})</td></tr>
+    <tr><td>Навык</td><td>{{ attempt.skill_title }} · версия v{{ attempt.skill_version }}</td></tr>
+    <tr><td>Продукт</td><td>{{ attempt.product_name }}</td></tr>
+    <tr><td>Режим / статус</td><td>{{ 'обучение' if attempt.mode == 'learn' else 'тест' }} · {{ attempt.status }}</td></tr>
+    <tr><td>Начало / финиш</td><td>{{ attempt.started_at.strftime('%d.%m.%Y %H:%M') }} / {{ attempt.finished_at.strftime('%d.%m.%Y %H:%M') if attempt.finished_at else '—' }}</td></tr>
+  </table>
+</div>
+{% if not can_read %}
+<div class="alert">Тексты сообщений доступны только роли transcript_reviewer. Метаданные показаны ниже.</div>
+{% endif %}
+<div class="card">
+  <h2>Сообщения</h2>
+  {% for m in messages %}
+  <div class="admin-msg">
+    <div class="muted small">#{{ loop.index }} · {{ m.role }} · {{ m.kind or 'text' }} · {{ m.created_at.strftime('%d.%m %H:%M:%S') }}
+      {% if m.intent %} · intent: {{ m.intent }}{% endif %}
+      {% if m.moderation and m.moderation != 'ok' %} · модерация: {{ m.moderation }}{% endif %}
+      {% if m.ai_label %} · ИИ: {{ m.ai_label }}{% endif %}
+      {% if m.evaluation_passed is not none %} · зачёт: {{ 'да' if m.evaluation_passed else 'нет' }}{% endif %}
+    </div>
+    {% if can_read %}
+      <div class="admin-msg-body">{{ m.content }}</div>
+    {% else %}
+      <div class="admin-msg-body muted">[текст скрыт]</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Мои навыки — Тренажёр{% endblock %}
+{% block content %}
+<h1>Мои навыки</h1>
+{% if assignments %}
+<div class="grid">
+  {% for a in assignments %}
+  <div class="card skill-card">
+    <h2>{{ a.title }}</h2>
+    <div class="muted">{{ a.product_name }} · версия v{{ a.latest_version }}</div>
+    {% if a.last_status %}
+      <div class="status status-{{ a.last_status }}">
+        {% if a.last_status == 'passed' %}Зачёт
+        {% elif a.last_status == 'needs_practice' %}Нужна практика
+        {% elif a.last_status == 'in_progress' %}Попытка в процессе
+        {% else %}Прервано{% endif %}
+        {% if a.last_mode %}· {{ 'обучение' if a.last_mode == 'learn' else 'тест' }}{% endif %}
+      </div>
+    {% endif %}
+    <div class="actions">
+      <form method="post" action="/attempts" class="inline">
+        <input type="hidden" name="assignment_id" value="{{ a.assignment_id }}">
+        <button class="btn primary" type="submit">Пройти тест</button>
+      </form>
+    </div>
+    {% if a.last_attempt_id %}
+    <a class="small-link" href="/attempts/{{ a.last_attempt_id }}">Открыть последнюю попытку →</a>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">
+  <p>Пока нет назначенных навыков. Обратись к администратору тренажёра.</p>
+</div>
+{% endif %}
+{% endblock %}

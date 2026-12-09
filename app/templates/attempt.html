@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ attempt.skill_title }} — Тренажёр{% endblock %}
+{% block content %}
+<div data-attempt="{{ attempt.id }}" data-status="{{ attempt.status }}"></div>
+
+<div class="attempt-head">
+  <div>
+    <h1>{{ attempt.skill_title }}</h1>
+    <div class="muted">
+      {{ attempt.product_name }} · тест
+      {% if questions %}
+        · вопрос {{ [attempt.current_step + 1, questions|length]|min }} из {{ questions|length }}
+      {% endif %}
+    </div>
+  </div>
+  <div class="status status-{{ attempt.status }}">
+    {% if attempt.status == 'in_progress' %}в процессе
+    {% elif attempt.status == 'passed' %}зачёт
+    {% elif attempt.status == 'needs_practice' %}нужна практика
+    {% else %}прервано{% endif %}
+  </div>
+</div>
+
+{% if ban %}
+<div class="alert ban-banner">
+  🚫 Доступ к чату приостановлен из-за грубости до
+  <strong>{{ ban.banned_until.strftime('%H:%M:%S') }} UTC</strong>.
+  После этого обнови страницу и продолжи.
+</div>
+{% endif %}
+
+<div class="chat" id="chat">
+  {% include "_messages.html" %}
+</div>
+
+<div class="typing" id="typing" hidden></div>
+<div class="retry" id="retry" hidden>
+  <button class="btn" id="retry-btn" type="button">Повторить</button>
+</div>
+
+{% if attempt.status == 'in_progress' and not ban %}
+<form id="chat-form" class="chat-form" autocomplete="off">
+  <textarea id="chat-input" rows="2" placeholder="Напиши ответ или попроси объяснить теорию…" required></textarea>
+  <button class="btn primary" id="chat-send" type="submit">Отправить</button>
+</form>
+{% elif attempt.status == 'in_progress' and ban %}
+<div class="card finished"><p class="muted">Отправка сообщений временно недоступна (бан).</p></div>
+{% else %}
+<div class="card finished">
+  <p>Попытка завершена. <a href="/">Вернуться к навыкам</a> — можно начать новую.</p>
+</div>
+{% endif %}
+{% endblock %}

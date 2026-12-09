@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Сотрудники — Админка{% endblock %}
+{% block content %}
+<div class="admin-nav">
+  <a href="/admin">Сводка</a>
+  <a href="/admin/attempts">Попытки</a>
+  <a href="/admin/moderation">Модерация</a>
+  <a href="/admin/employees">Сотрудники</a>
+  <a href="/admin/routes">Модели</a>
+  <a href="/admin/settings">Настройки</a>
+</div>
+<h1>Сотрудники</h1>
+<div class="grid two">
+  <div class="card">
+    <h2>Добавить сотрудника</h2>
+    <form method="post" action="/admin/employees" class="stack">
+      <label>Логин <input name="login" required></label>
+      <label>ФИО <input name="full_name" required></label>
+      <label>Пароль <input name="password" placeholder="только для админа (необязательно)"></label>
+      <label>Роль
+        <select name="role">
+          <option value="learner">learner</option>
+          <option value="training_admin">training_admin (+ learner)</option>
+          <option value="transcript_reviewer">transcript_reviewer (+ learner)</option>
+        </select>
+      </label>
+      <div class="row">
+        <label>Навык
+          <select name="skill_id">
+            <option value="0">—</option>
+            {% for s in skills %}<option value="{{ s.id }}">{{ s.title }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Продукт
+          <select name="product_id">
+            <option value="0">—</option>
+            {% for p in products %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <button class="btn primary" type="submit">Создать</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Назначить навык</h2>
+    <form method="post" action="/admin/assignments" class="stack">
+      <label>Сотрудник
+        <select name="employee_id">
+          {% for e in employees %}<option value="{{ e.id }}">{{ e.full_name }} ({{ e.login }})</option>{% endfor %}
+        </select>
+      </label>
+      <label>Навык
+        <select name="skill_id">{% for s in skills %}<option value="{{ s.id }}">{{ s.title }}</option>{% endfor %}</select>
+      </label>
+      <label>Продукт
+        <select name="product_id">{% for p in products %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+      </label>
+      <button class="btn" type="submit">Назначить</button>
+    </form>
+  </div>
+</div>
+<div class="card">
+  <h2>Список</h2>
+  <table class="table wide">
+    <thead><tr><th>Логин</th><th>ФИО</th><th>Роли</th><th>Назначений</th><th>Активен</th></tr></thead>
+    <tbody>
+    {% for e in employees %}
+    <tr>
+      <td>{{ e.login }}</td>
+      <td>{{ e.full_name }}</td>
+      <td>{{ e.roles|join(', ') }}</td>
+      <td>{{ e.assignments }}</td>
+      <td>{{ 'да' if e.active else 'нет' }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

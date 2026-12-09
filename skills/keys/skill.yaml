@@ -1,0 +1,105 @@
+# ============================================================================
+# Скилл «Ключи и связи». Структура единая для всех скиллов (AGENTS.md).
+#   outcome  — образовательный результат: ЗАДАЧИ, которые студент должен уметь
+#              решать; по ним идёт проверка (criteria ссылаются на outcome).
+#   theory   — краткая теория; попадает в промпт тутора только этой попытки.
+#   exam     — шаблоны задач: вариант из variants подставляется при старте
+#              попытки (разным студентам — разные конкретные задания).
+# ============================================================================
+slug: keys
+title: Ключи и связи (PK/FK)
+product: {slug: northwind, name: Northwind, schema: demo_northwind}
+outcome:
+  - {id: o1, task: "По таблице назвать её первичный ключ и объяснить, чем ключ отличается от просто уникального поля."}
+  - {id: o2, task: "Для таблицы-связки объяснить её составной ключ и что потеряется при замене ключа на суррогатный id без дополнительного UNIQUE."}
+  - {id: o3, task: "Распознать связь многие-ко-многим: назвать обе стороны, таблицу-связку и её ключ."}
+  - {id: o4, task: "Прочитать иерархию по self-FK (employees.reports_to) и объяснить смысл NULL в ней."}
+  - {id: o5, task: "Описать некорректные данные без FK, написать ALTER TABLE ... ADD FOREIGN KEY и предсказать поведение удаления родителя при ON DELETE NO ACTION."}
+theory:
+  intro: >-
+    Ключи и связи — каркас схемы. Разберём на реальной базе Northwind: что делает
+    строку строкой, как устроены составные ключи и таблицы-связки, как читать
+    иерархию и что защищает внешний ключ.
+  points:
+    - "Первичный ключ — идентичность строки: NOT NULL + уникальность. Уникальное поле может быть NULL и не обязано идентифицировать строку."
+    - "Составной ключ фиксирует уникальную пару (например, заказ + товар). Замена на суррогатный id требует UNIQUE по паре, иначе дубликаты связей."
+    - "Связь M:N живёт в таблице-связке: по строке на пару, обе части ключа — внешние ключи."
+    - "Self-FK (reports_to → employees) задаёт иерархию; NULL — корень (нет руководителя)."
+    - "FOREIGN KEY запрещает «сирот»; ON DELETE NO ACTION не даст удалить родителя, на которого ссылаются."
+  example: |
+    demo_northwind.order_details:  PK (order_id, product_id)
+    demo_northwind.employees:      reports_to -> employees(employee_id), NULL у Andrew Fuller
+    demo_northwind.products:        FK supplier_id -> suppliers, FK category_id -> categories
+exam:
+  max_attempts_per_question: 3
+  questions:
+    - key: q1
+      outcome: o2
+      prompt: |
+        В таблице {table} первичный ключ — составной: ({pk}).
+        Объясни, почему ключ именно такой и что сломается, если заменить его на
+        суррогатный {surrogate} без дополнительного ограничения. Ответь 3–6 предложениями.
+      variants:
+        - {table: order_details, pk: "order_id, product_id", surrogate: order_detail_id}
+        - {table: employee_territories, pk: "employee_id, territory_id", surrogate: employee_territory_id}
+      reference: |
+        {table} — таблица-связка: строка фиксирует уникальную связь пары ({pk}),
+        каждая часть ключа — внешний ключ на свою сторону. Суррогатный {surrogate}
+        сам по себе не запрещает дубликат пары: без UNIQUE ({pk}) одна и та же
+        связь может появиться дважды.
+      criteria:
+        - {key: business_key, label: "Объясняет бизнес-смысл составного ключа: пара фиксирует уникальную связь", required: true, outcome: o2}
+        - {key: surrogate_cost, label: "Указывает, что без UNIQUE по паре возможны дубликаты связи", required: true, outcome: o2}
+        - {key: parts_are_fk, label: "Упоминает, что части ключа — внешние ключи", required: false, outcome: o1}
+    - key: q2
+      outcome: o3
+      prompt: |
+        В схеме Northwind есть связь многие-ко-многим между {side_a} и {side_b}.
+        Назови таблицу-связку и её первичный ключ и объясни, зачем нужна отдельная
+        таблица, а не колонка-список в основной.
+      variants:
+        - {side_a: "сотрудниками (employees)", side_b: "территориями (territories)", junction: employee_territories, pk: "employee_id, territory_id"}
+        - {side_a: "клиентами (customers)", side_b: "типами клиентов (customer_demographics)", junction: customer_customer_demo, pk: "customer_id, customer_type_id"}
+      reference: |
+        Связка — {junction} с составным ключом ({pk}). Колонка-список нарушала бы
+        атомарность (1НФ), не позволяла бы внешние ключи и индексы на элементы,
+        а по строке на пару — позволяет.
+      criteria:
+        - {key: names_junction, label: "Называет таблицу-связку и её составной ключ", required: true, outcome: o3}
+        - {key: explains_why, label: "Объясняет, почему список в колонке не подходит (1НФ, FK, индексы)", required: true, outcome: o3}
+    - key: q3
+      outcome: o4
+      prompt: |
+        В employees столбец reports_to — внешний ключ на саму таблицу employees.
+        Объясни смысл NULL в этом столбце и перечисли, кто подчиняется напрямую
+        менеджеру: {manager}.
+      variants:
+        - {manager: "Andrew Fuller (Vice President, Sales)", reports: "Nancy Davolio, Janet Leverling, Margaret Peacock, Steven Buchanan, Laura Callahan"}
+        - {manager: "Steven Buchanan (Sales Manager)", reports: "Michael Suyama, Robert King, Anne Dodsworth"}
+      reference: |
+        NULL в reports_to — корень иерархии: у сотрудника нет руководителя
+        (должность {manager}). Напрямую подчиняются: {reports}.
+      criteria:
+        - {key: null_root, label: "Объясняет NULL как отсутствие руководителя — корень иерархии", required: true, outcome: o4}
+        - {key: reads_hierarchy, label: "Верно перечисляет прямых подчинённых", required: true, outcome: o4}
+    - key: q4
+      outcome: o5
+      prompt: |
+        Представь, что из {child} пропал внешний ключ на {parent}. Ответь по пунктам:
+        1) какие некорректные данные станут возможны;
+        2) какой SQL возвращает ограничение;
+        3) что произойдёт при попытке удалить запись {parent}, на которую
+           ссылаются строки {child}, при ON DELETE NO ACTION.
+      variants:
+        - {child: products, parent: suppliers, fk_col: supplier_id, pk_col: supplier_id}
+        - {child: products, parent: categories, fk_col: category_id, pk_col: category_id}
+        - {child: orders, parent: shippers, fk_col: ship_via, pk_col: shipper_id}
+      reference: |
+        1) «Сироты»: строки {child}.{fk_col} без соответствия в {parent}.
+        2) ALTER TABLE {child} ADD FOREIGN KEY ({fk_col}) REFERENCES {parent} ({pk_col});
+        3) При ON DELETE NO ACTION удаление родителя со ссылками завершится
+           ошибкой — целостность защищена на уровне БД.
+      criteria:
+        - {key: describes_orphans, label: "Описывает возможные некорректные данные без FK", required: true, outcome: o5}
+        - {key: writes_alter_fk, label: "Приводит корректный ALTER TABLE ... ADD FOREIGN KEY", required: true, outcome: o5}
+        - {key: explains_delete, label: "Объясняет отказ удаления при ON DELETE NO ACTION", required: true, outcome: o5}

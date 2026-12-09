@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Админка — Тренажёр{% endblock %}
+{% block content %}
+<div class="admin-nav">
+  <a href="/admin">Сводка</a>
+  <a href="/admin/attempts">Попытки</a>
+  <a href="/admin/moderation">Модерация</a>
+  <a href="/admin/employees">Сотрудники</a>
+  <a href="/admin/routes">Модели</a>
+  <a href="/admin/settings">Настройки</a>
+</div>
+
+<h1>Сводка</h1>
+<div class="grid cards">
+  <div class="card stat"><div class="stat-num">{{ employees_n }}</div><div class="muted">сотрудников</div></div>
+  {% for status, label in [('in_progress','в процессе'), ('passed','зачёт'), ('needs_practice','нужна практика'), ('abandoned','прервано')] %}
+  <div class="card stat"><div class="stat-num">{{ attempts_by_status.get(status, 0) }}</div><div class="muted">{{ label }}</div></div>
+  {% endfor %}
+  <div class="card stat"><div class="stat-num">{{ flagged }}</div><div class="muted">флагов модерации</div></div>
+</div>
+
+<div class="grid two">
+  <div class="card">
+    <h2>AI-метки (проверенные ответы)</h2>
+    {% if ai_labels %}
+    <table class="table">
+      <tr><td>низкая</td><td>{{ ai_labels.get('low', 0) }}</td></tr>
+      <tr><td>средняя</td><td>{{ ai_labels.get('medium', 0) }}</td></tr>
+      <tr><td>высокая</td><td>{{ ai_labels.get('high', 0) }}</td></tr>
+      <tr><td>мало данных</td><td>{{ ai_labels.get('insufficient_data', 0) }}</td></tr>
+    </table>
+    <div class="muted">Не проверено: {{ ai_unavailable }}</div>
+    <p class="muted small">Метка не влияет на зачёт и показывает вероятность, а не факт использования ИИ.</p>
+    {% else %}<p class="muted">Пока нет проверенных ответов.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Вызовы моделей за 24 ч</h2>
+    <table class="table">
+      <tr><td>всего вызовов</td><td>{{ calls.total }}</td></tr>
+      <tr><td>ошибок</td><td>{{ calls.errors }}</td></tr>
+      <tr><td>через резерв</td><td>{{ calls.fallback_ok }}</td></tr>
+      <tr><td>latency avg / p95</td><td>{{ calls.avg_ms }} / {{ calls.p95_ms }} мс</td></tr>
+      <tr><td>токены вход / кэш / выход</td><td>{{ calls.input_tokens }} / {{ calls.cached_tokens }} / {{ calls.output_tokens }}</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Квоты OpenCode Go</h2>
+  {% if usage %}
+  <div class="meters">
+    {% for key, label in [('rolling','5 часов'), ('weekly','неделя'), ('monthly','месяц')] %}
+    {% set m = usage.get(key) %}
+    {% if m %}
+    <div class="meter">
+      <div class="meter-head"><span>{{ label }}</span><span>{{ m.percent }}%</span></div>
+      <div class="meter-bar"><div class="meter-fill {{ 'danger' if m.percent >= 90 else 'warn' if m.percent >= 70 else '' }}" style="width: {{ m.percent }}%"></div></div>
+      <div class="muted small">{{ 'лимит исчерпан' if m.status == 'rate-limited' else 'ok' }} · до {{ m.resetsAt }}</div>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% else %}<p class="muted">Не удалось получить квоты (нет ключа или API недоступен).</p>{% endif %}
+</div>
+{% endblock %}

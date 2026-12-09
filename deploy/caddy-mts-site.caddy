@@ -1,0 +1,21 @@
+# Маршруты стенда mts-chat-bot -> 127.0.0.1:4610.
+# Активный вариант — по IP хоста и отдельному порту (DNS не нужен).
+# Добавить в ~/.config/caddy/Caddyfile, затем `systemctl --user reload caddy`.
+
+https://<IP-хоста>:4602 {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:4610
+}
+
+# Вариант на домен — когда появится A-запись mts-hackaton.snegirsoft.tech -> <IP-хоста>.
+# Заменяет блок выше (или живёт параллельно, если нужен и порт).
+#
+# mts-hackaton.snegirsoft.tech {
+# 	encode zstd gzip
+# 	reverse_proxy 127.0.0.1:4610
+# }

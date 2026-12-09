@@ -1,0 +1,18 @@
+[Unit]
+Description=MTS Chat Bot MVP (FastAPI)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/deployagent/projects/mts-chat-bot
+EnvironmentFile=/home/deployagent/.config/mts-chat-bot.env
+Environment=PATH=/home/deployagent/projects/mts-chat-bot/.venv/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/deployagent/projects/mts-chat-bot/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 4610 --proxy-headers --timeout-graceful-shutdown 10
+Restart=on-failure
+RestartSec=3
+# SSE-соединения не рвутся сами: не даём graceful shutdown висеть вечно
+TimeoutStopSec=15
+MemoryMax=512M
+
+[Install]
+WantedBy=default.target

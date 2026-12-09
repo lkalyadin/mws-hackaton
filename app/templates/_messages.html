@@ -1,0 +1,25 @@
+{% for m in messages %}
+  {% if m.role == 'user' %}
+  <div class="msg user">
+    <div class="bubble">{{ m.content }}</div>
+    <div class="msg-meta">
+      {% if m.ai_label %}
+        {% if m.ai_label == 'high' %}<span class="chip high">🤖 ИИ: высокая</span>
+        {% elif m.ai_label == 'medium' %}<span class="chip medium">🤖 ИИ: средняя</span>
+        {% elif m.ai_label == 'low' %}<span class="chip low">🤖 ИИ: низкая</span>
+        {% elif m.ai_label == 'insufficient_data' %}<span class="chip">🤖 мало данных</span>{% endif %}
+      {% elif m.ai_status == 'unavailable' %}
+        <span class="chip">🤖 не проверено</span>
+      {% endif %}
+      {% if m.moderation in ('warn', 'review') %}<span class="chip warn">отмечено модератором</span>{% endif %}
+    </div>
+  </div>
+  {% else %}
+  <div class="msg bot kind-{{ m.kind or 'text' }}">
+    {% if m.kind == 'question' %}<div class="msg-label">❓ Вопрос экзамена</div>{% endif %}
+    {% if m.kind == 'feedback' %}<div class="msg-label">Проверка ответа</div>{% endif %}
+    {% if m.kind == 'result' %}<div class="msg-label">Итог</div>{% endif %}
+    <div class="bubble">{{ m.content }}</div>
+  </div>
+  {% endif %}
+{% endfor %}

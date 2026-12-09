@@ -1,0 +1,26 @@
+# Приоритет моделей. Источник правды — этот файл (версионируется в git).
+# provider: opencode-go (подписка, ключ в env) | opencode (free tier — из backend
+# недоступен, free-модели работают только внутри OpenCode; оставлены выключенными).
+# api: systemone (typed decisions) | chat (chat completions).
+# session: для chat передаётся x-opencode-session = attempt_id (кэш промптов).
+
+version: 2026-12-09.1
+
+routes:
+  decision:
+    - {provider: opencode-go, model: jev-1.14,            api: systemone, timeout: 20, enabled: true}
+    - {provider: opencode-go, model: gpt-6-luna-decision, api: systemone, timeout: 20, enabled: true}
+    - {provider: opencode-go, model: glm-5.3-flash,       api: chat,      timeout: 30, enabled: true}
+
+  tutor:
+    - {provider: opencode-go, model: deepseek-v4.1-flash, api: chat, timeout: 120, enabled: true}
+    - {provider: opencode-go, model: hy4-flash,           api: chat, timeout: 120, enabled: true}
+    - {provider: opencode-go, model: deepseek-v4-pro,     api: chat, timeout: 120, enabled: true}
+    # free tier: требует клиент OpenCode, прямой вызов из backend не работает.
+    - {provider: opencode,    model: deepseek-v4.1-flash-free, api: chat, timeout: 120, enabled: false}
+    - {provider: opencode,    model: muse-ember-1.1-free,      api: chat, timeout: 120, enabled: false}
+    - {provider: opencode,    model: hy4-flash-free,           api: chat, timeout: 120, enabled: false}
+
+  ai_check:
+    - {provider: opencode-go, model: gpt-6-luna-decision, api: systemone, timeout: 20, enabled: true}
+    - {provider: opencode-go, model: jev-1.14,            api: systemone, timeout: 20, enabled: true}

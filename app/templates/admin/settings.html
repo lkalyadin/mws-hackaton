@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Настройки — Админка{% endblock %}
+{% block content %}
+<div class="admin-nav">
+  <a href="/admin">Сводка</a>
+  <a href="/admin/attempts">Попытки</a>
+  <a href="/admin/moderation">Модерация</a>
+  <a href="/admin/employees">Сотрудники</a>
+  <a href="/admin/routes">Модели</a>
+  <a href="/admin/settings">Настройки</a>
+</div>
+<h1>Настройки метки ИИ</h1>
+{% if saved %}<div class="alert" style="background:#f0fdf4;border-color:#bbf7d0;color:#166534">Сохранено.</div>{% endif %}
+{% if error %}<div class="alert">Пороги некорректны: нужно 0 ≤ средний &lt; высокий ≤ 100.</div>{% endif %}
+<div class="card">
+  <p class="muted">
+    Decision-модель возвращает вероятность «текст сгенерирован ИИ». Значение сравнивается
+    с порогами: ниже среднего — <span class="chip low">низкая</span>,
+    от среднего до высокого — <span class="chip medium">средняя</span>,
+    от высокого — <span class="chip high">высокая</span>. Проценты настраиваются здесь;
+    метка не влияет на зачёт.
+  </p>
+  <form method="post" action="/admin/settings" class="row" style="align-items:flex-end">
+    <label>Порог «средняя», %<br><input type="number" name="ai_medium" min="0" max="99" value="{{ medium }}" required></label>
+    <label>Порог «высокая», %<br><input type="number" name="ai_high" min="1" max="100" value="{{ high }}" required></label>
+    <button class="btn primary" type="submit">Сохранить</button>
+  </form>
+</div>
+<div class="card">
+  <h2>Пример</h2>
+  <table class="table">
+    <tr><td>вероятность 20%</td><td><span class="chip low">🤖 ИИ: низкая</span></td></tr>
+    <tr><td>вероятность 45%</td><td><span class="chip medium">🤖 ИИ: средняя</span></td></tr>
+    <tr><td>вероятность 80%</td><td><span class="chip high">🤖 ИИ: высокая</span></td></tr>
+  </table>
+</div>
+{% endblock %}

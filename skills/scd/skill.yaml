@@ -1,0 +1,108 @@
+# ============================================================================
+# Скилл «SCD: медленно меняющиеся измерения». Структура единая для всех
+# скиллов (AGENTS.md).
+# ============================================================================
+slug: scd
+title: SCD — медленно меняющиеся измерения
+product: {slug: scd-lab, name: "SCD-лаборатория (клиенты Northwind)", schema: demo_scd}
+outcome:
+  - {id: o1, task: "Объяснить проблему SCD: измерение меняется, а отчёты требуют состояние клиента на момент факта (заказа)."}
+  - {id: o2, task: "Собрать dim_customer Type 1 из потока снимков и указать, какая история при этом теряется."}
+  - {id: o3, task: "Собрать Type 2: ключ версии, valid_from/valid_to, is_current; дедуплицировать снимок одного дня; найти версию клиента на дату заказа."}
+  - {id: o4, task: "Перестроить интервалы версий при «позднем» снимке (backfill) между уже собранными версиями."}
+  - {id: o5, task: "Выбрать тип SCD (1/2/3) под конкретный бизнес-вопрос и обосновать цену решения."}
+theory:
+  intro: >-
+    Клиент переезжает, меняется контакт или город — а отчёт «выручка по региону
+    на момент заказа» должен знать, каким клиент был тогда. В лаборатории —
+    поток дневных снимков клиентов Northwind (stg_customers_day) и факты
+    (orders); один снимок приходит «задним числом».
+  points:
+    - "Type 1 — перезапись: актуальное состояние, истории нет (дёшево, но прошлого не узнать)."
+    - "Type 2 — история версий: суррогатный ключ версии, valid_from/valid_to, is_current; факт ссылается на версию, действующую на дату факта."
+    - "Type 3 — компромисс: храним только предыдущее значение (previous_city), хватает для одного изменения, не для нескольких."
+    - "Дедупликация: снимок одного дня может прийти дважды — оставляем одну строку на клиента и дату."
+    - "Поздний снимок (loaded_at позже следующего) — кейс backfill: интервалы версий нужно пересчитать."
+  example: |
+    demo_scd.stg_customers_day:  snapshot_date, loaded_at, customer_id, city, ...
+    demo_scd.orders:             order_id, customer_id, order_date
+    «поздний» снимок:            snapshot_date 1997-05-01 имеет максимальный loaded_at
+exam:
+  max_attempts_per_question: 3
+  questions:
+    - key: q1
+      outcome: o2
+      prompt: |
+        По данным stg_customers_day собери dim_customer типа SCD Type 1 для
+        клиента {customer} ({customer_id}): что именно будет храниться, как это
+        получить из снимков, и какая информация теряется навсегда?
+      variants:
+        - {customer: "Hungry Owl All-Night Grocers", customer_id: HUNGO, old_city: Cork, new_city: "New Cork"}
+        - {customer: "Gourmet Lanchonetes", customer_id: GOURL, old_city: Campinas, new_city: "New Campinas"}
+        - {customer: "Ricardo Adocicados", customer_id: RICAR, old_city: "Rio de Janeiro", new_city: "New Rio de Janeiro"}
+      reference: |
+        Type 1 хранит только актуальное состояние: последняя строка клиента по
+        snapshot_date (город {new_city}). Получение — взять последнюю запись
+        снимков. Теряется вся история: момент и факт переезда из {old_city},
+        отчёты «на момент заказа» станут отвечать настоящим вместо прошлого.
+      criteria:
+        - {key: type1_mechanics, label: "Описывает механику Type 1 (последнее состояние по снимкам)", required: true, outcome: o2}
+        - {key: lost_history, label: "Указывает, что теряется история изменений", required: true, outcome: o2}
+    - key: q2
+      outcome: o3
+      prompt: |
+        Собери для клиента {customer} ({customer_id}) измерение Type 2 по снимкам:
+        как назначить ключ версии, valid_from и valid_to, is_current? И какая
+        версия должна присоединиться к его заказу от {order_date}, если отчёт
+        требует адрес клиента на момент заказа?
+      variants:
+        - {customer: "Hungry Owl All-Night Grocers", customer_id: HUNGO, order_date: "1996-12-05", changed_at: "1997-01-15"}
+        - {customer: "Gourmet Lanchonetes", customer_id: GOURL, order_date: "1997-09-01", changed_at: "1997-05-01"}
+        - {customer: "Ricardo Adocicados", customer_id: RICAR, order_date: "1997-08-28", changed_at: "1997-09-15"}
+      reference: |
+        Каждое изменение атрибута — новая строка-версия со своим суррогатным
+        ключом; valid_from = дата снимка с изменением ({changed_at}), valid_to =
+        valid_from следующей версии (или бесконечность), is_current — у последней.
+        Заказ от {order_date} соединяется с версией, у которой
+        valid_from <= дата заказа < valid_to.
+      criteria:
+        - {key: type2_intervals, label: "Описывает ключ версии и интервалы valid_from/valid_to, is_current", required: true, outcome: o3}
+        - {key: joins_fact_to_version, label: "Объясняет соединение факта с версией по дате заказа (интервал)", required: true, outcome: o3}
+    - key: q3
+      outcome: o5
+      prompt: |
+        Бизнесу нужен отчёт «предыдущий город клиента {customer}». Предложи
+        решение Type 3 (колонка previous_city): когда его достаточно и что
+        сломается, если клиент переезжал дважды? Какой тип выберешь, если
+        переездов может быть много?
+      variants:
+        - {customer: "Hungry Owl All-Night Grocers", customer_id: HUNGO}
+        - {customer: "Gourmet Lanchonetes", customer_id: GOURL}
+      reference: |
+        Type 3 хранит current + previous_city — отвечает на «предыдущий город»
+        одним столбцом, дёшево. Но при двух и более переездах предыдущее
+        затирается: истории нет. Если переездов много и нужны отчёты «на дату» —
+        Type 2 (версии с интервалами).
+      criteria:
+        - {key: type3_mechanics, label: "Описывает Type 3: текущее + одно предыдущее значение", required: true, outcome: o5}
+        - {key: type3_limits, label: "Показывает ограничение при нескольких изменениях и предлагает Type 2", required: true, outcome: o5}
+    - key: q4
+      outcome: o4
+      prompt: |
+        Снимок за 1997-05-01 загрузился последним — позже снимков 1997-09-15 и
+        1998-01-15 (смотри loaded_at). Клиент {customer} ({customer_id}) в этом
+        «позднем» снимке {change_note}. Объясни, как перестроить Type 2: что
+        произойдёт с интервалами версий и чем это грозит уже собранным фактам?
+      variants:
+        - {customer: "Gourmet Lanchonetes", customer_id: GOURL, change_note: "меняет город — изменение попало именно в поздний снимок"}
+        - {customer: "Hungry Owl All-Night Grocers", customer_id: HUNGO, change_note: "не менялся — данные в позднем снимке совпадают с соседними"}
+      reference: |
+        Backfill: новая версия с valid_from = 1997-05-01 разрезает существующий
+        интервал — valid_to предыдущей версии уменьшается, интервалы после
+        пересчитываются. Если клиент {customer} не менялся, интервалы не
+        затрагиваются, но проверить это всё равно нужно. Факты, уже привязанные
+        к старым версиям, могут ссылаться на неверный интервал: пересчитать
+        привязку или зафиксировать политику «факты не перепривязываем».
+      criteria:
+        - {key: rebuild_intervals, label: "Описывает пересчёт valid_from/valid_to затронутых версий", required: true, outcome: o4}
+        - {key: notes_affected_facts, label: "Упоминает последствия для уже привязанных фактов", required: true, outcome: o4}

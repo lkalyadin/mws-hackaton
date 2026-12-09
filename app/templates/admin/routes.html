@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Модели — Админка{% endblock %}
+{% block content %}
+<div class="admin-nav">
+  <a href="/admin">Сводка</a>
+  <a href="/admin/attempts">Попытки</a>
+  <a href="/admin/moderation">Модерация</a>
+  <a href="/admin/employees">Сотрудники</a>
+  <a href="/admin/routes">Модели</a>
+  <a href="/admin/settings">Настройки</a>
+</div>
+<h1>Маршруты моделей</h1>
+<p class="muted">Источник правды — <code>config/model_routes.yaml</code> в git. Версия конфига: <strong>{{ routes.version }}</strong>.</p>
+{% if usage %}
+<div class="card">
+  <h2>Квоты</h2>
+  <div class="meters">
+    {% for key, label in [('rolling','5 часов'), ('weekly','неделя'), ('monthly','месяц')] %}
+    {% set m = usage.get(key) %}
+    {% if m %}
+    <div class="meter">
+      <div class="meter-head"><span>{{ label }}</span><span>{{ m.percent }}%</span></div>
+      <div class="meter-bar"><div class="meter-fill {{ 'danger' if m.percent >= 90 else 'warn' if m.percent >= 70 else '' }}" style="width: {{ m.percent }}%"></div></div>
+      <div class="muted small">{{ 'лимит исчерпан' if m.status == 'rate-limited' else 'ok' }} · до {{ m.resetsAt }}</div>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% for purpose, items in routes.routes.items() %}
+<div class="card">
+  <h2>{{ purpose }}</h2>
+  <table class="table wide">
+    <thead><tr><th>#</th><th>Провайдер</th><th>Модель</th><th>API</th><th>Таймаут</th><th>Вкл.</th></tr></thead>
+    <tbody>
+    {% for r in items %}
+    <tr class="{{ '' if r.enabled else 'disabled' }}">
+      <td>{{ loop.index }}</td>
+      <td>{{ r.provider }}</td>
+      <td>{{ r.model }}{% if r.enabled %}{% else %} <span class="muted">(выключена)</span>{% endif %}</td>
+      <td>{{ r.api }}</td>
+      <td>{{ r.timeout }} с</td>
+      <td>{{ 'да' if r.enabled else 'нет' }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+<div class="card">
+  <p class="muted small">Free-tier модели (провайдер <code>opencode</code>) вызываются только внутри клиента OpenCode; из backend прямой вызов получает ошибку лимита, поэтому в маршрутах они выключены.</p>
+</div>
+{% endblock %}
