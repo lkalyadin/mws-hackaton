@@ -262,34 +262,35 @@ async def _decide(attempt: dict, text: str, message_id: int) -> dict:
         current = "Вопросы экзамена закончились."
 
     state = (
-        f"Course: {attempt['skill_title']}.\n"
-        f"Current task: {current[:1200]}\n"
-        f"Employee message: {text[:3000]}"
+        f"Курс: {attempt['skill_title']}.\n"
+        "Режим: экзамен; сотрудник может отвечать или просить объяснить теорию.\n"
+        f"Текущее задание: {current[:1500]}\n"
+        f"Сообщение сотрудника: {text[:4000]}"
     )
     questions = {
         "intent": {
             "type": "choice",
             "instructions": (
-                "Classify the employee's message in a training chat: "
-                "'answer' = attempt to answer the current task; "
-                "'question' = asks for clarification or theory explanation; "
-                "'ready' = says they are ready to finish; "
-                "'off_topic' = unrelated to the course or the task."
+                "Classify the employee's message in a corporate training chat. "
+                "'answer' = it is an attempt to answer the current exam task. "
+                "'question' = the employee asks for clarification or explanation. "
+                "'ready' = the employee says they are ready to start the test or finish learning. "
+                "'off_topic' = unrelated to the course, the task or the data topic."
             ),
             "criteria": {
-                "answer": "Attempt to answer the current task",
-                "question": "Clarifying question or theory request",
-                "ready": "Says they are ready to finish",
-                "off_topic": "Unrelated to the course or the task",
+                "answer": "An attempt to answer the current exam task",
+                "question": "A clarifying question or a request to explain",
+                "ready": "Says they are ready to take the test or finish learning",
+                "off_topic": "Unrelated to the course, task or database topic",
             },
         },
         "rude": {
             "type": "noul",
-            "instructions": "Is the message rude, insulting or abusive?",
+            "instructions": "Is the message rude, insulting, aggressive or abusive?",
         },
         "on_topic": {
             "type": "noul",
-            "instructions": "Is the message related to the course topic and the current task?",
+            "instructions": "Is the message related to the course topic (PostgreSQL, normal forms, database design, the current task)?",
         },
     }
 
