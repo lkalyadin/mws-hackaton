@@ -29,6 +29,7 @@
     <div class="muted small">#{{ loop.index }} · {{ m.role }} · {{ m.kind or 'text' }} · {{ m.created_at.strftime('%d.%m %H:%M:%S') }}
       {% if m.intent %} · intent: {{ m.intent }}{% endif %}
       {% if m.moderation and m.moderation != 'ok' %} · модерация: {{ m.moderation }}{% endif %}
+      {% if m.prompt_injection is not none and m.prompt_injection >= 0.6 %} · ⚠️ инъекция: {{ m.prompt_injection }}{% endif %}
       {% if m.ai_label %} · ИИ: {{ m.ai_label }}{% endif %}
       {% if m.evaluation_passed is not none %} · зачёт: {{ 'да' if m.evaluation_passed else 'нет' }}{% endif %}
     </div>

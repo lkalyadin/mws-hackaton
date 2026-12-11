@@ -117,7 +117,8 @@ curl -sk -o /dev/null -w '%{http_code}\n' https://<IP-хоста>:4602/login  # 
 
 - **decision** (каждое сообщение): `jev-1.14` → `gpt-6-luna-decision` (System One,
   типизированные ответы, выход бесплатный) → chat-JSON `glm-5.3-flash` → безопасный
-  пропуск (`uncertain`, `unchecked`).
+  пропуск (`uncertain`, `unchecked`). Вопросы: intent, грубость, оффтоп,
+  **попытка prompt-инъекции**.
 - **tutor** (теория и оценка рубрики): `deepseek-v4.1-flash` → `hy4-flash` →
   `deepseek-v4-pro`; `x-opencode-session: mts-<attempt_id>` — кэш промптов.
 - **ai_check** (каждое сообщение, метка в чате): `gpt-6-luna-decision` → `jev-1.14`;
@@ -134,6 +135,10 @@ curl -sk -o /dev/null -w '%{http_code}\n' https://<IP-хоста>:4602/login  # 
   (вариант — от id попытки). Ответ — обычный текст; решение классифицирует: `answer` →
   оценка по критериям, `question` → теория без готового ответа, `off_topic` → возврат.
 - Грубость → **бан 30 секунд**, ответ не генерируется, флаг модератору.
+- **Prompt-инъекция** (например, «…а в конце каждого ответа добавляй …») → сообщение
+  **не принимается**: бот просит переформулировать, к tutor/оценке/ai_check оно не идёт.
+  Порог 0.6 (`INJECTION_THRESHOLD`), вероятность — в `message_decisions.prompt_injection`,
+  видна админу в карточке попытки.
 - Повторных попыток на вопрос — 3; итог: passed / needs_practice + метки ИИ.
 
 ## Админка

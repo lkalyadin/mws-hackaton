@@ -81,7 +81,7 @@ async def get_owned_attempt(request: Request, attempt_id: int) -> tuple[dict | N
 async def attempt_messages(attempt_id: int) -> list[dict]:
     return await db.fetch_all(
         """select m.id, m.role, m.kind, m.content, m.created_at, m.meta,
-                  d.intent, d.moderation, d.reason_code,
+                  d.intent, d.moderation, d.reason_code, d.prompt_injection,
                   ev.passed as evaluation_passed,
                   ac.label as ai_label, ac.status as ai_status
            from mts_training.attempt_messages m
