@@ -26,17 +26,48 @@
   <h2>Сообщения</h2>
   {% for m in messages %}
   <div class="admin-msg">
-    <div class="muted small">#{{ loop.index }} · {{ m.role }} · {{ m.kind or 'text' }} · {{ m.created_at.strftime('%d.%m %H:%M:%S') }}
-      {% if m.intent %} · intent: {{ m.intent }}{% endif %}
-      {% if m.moderation and m.moderation != 'ok' %} · модерация: {{ m.moderation }}{% endif %}
-      {% if m.prompt_injection is not none and m.prompt_injection >= 0.6 %} · ⚠️ инъекция: {{ m.prompt_injection }}{% endif %}
-      {% if m.ai_label %} · ИИ: {{ m.ai_label }}{% endif %}
-      {% if m.evaluation_passed is not none %} · зачёт: {{ 'да' if m.evaluation_passed else 'нет' }}{% endif %}
-    </div>
+    <div class="muted small">#{{ loop.index }} · {{ m.role }} · {{ m.kind or 'text' }} · {{ m.created_at.strftime('%d.%m %H:%M:%S') }}</div>
     {% if can_read %}
       <div class="admin-msg-body">{{ m.content }}</div>
     {% else %}
       <div class="admin-msg-body muted">[текст скрыт]</div>
+    {% endif %}
+    {% if m.role == 'user' %}
+    <div class="msg-meta">
+      {% if m.intent %}
+        <span class="chip">intent: {{ m.intent }}{% if m.on_topic_p is not none %} · on_topic {{ m.on_topic_p }}{% endif %}</span>
+      {% endif %}
+      {% if m.moderation %}
+        {% if m.moderation in ('warn', 'review') %}
+          <span class="chip warn">модерация: {{ m.moderation }} (rude {{ m.rude_p }})</span>
+        {% elif m.rude_p is not none %}
+          <span class="chip">модерация: ok (rude {{ m.rude_p }})</span>
+        {% endif %}
+      {% endif %}
+      {% if m.prompt_injection is not none %}
+        {% if m.prompt_injection >= 0.6 %}
+          <span class="chip high">⚠️ инъекция: {{ m.prompt_injection }}</span>
+        {% else %}
+          <span class="chip">инъекция: {{ m.prompt_injection }}</span>
+        {% endif %}
+      {% endif %}
+      {% if m.ai_status == 'completed' %}
+        {% if m.ai_label == 'insufficient_data' %}
+          <span class="chip">ИИ: мало данных</span>
+        {% else %}
+          <span class="chip {{ m.ai_label }}">ИИ: {{ {'low': 'низкая', 'medium': 'средняя', 'high': 'высокая'}[m.ai_label] }}{% if m.ai_score is not none %} ({{ '%.2f'|format(m.ai_score) }}){% endif %}</span>
+        {% endif %}
+      {% elif m.ai_status == 'unavailable' %}
+        <span class="chip">ИИ: не проверено</span>
+      {% endif %}
+      {% if m.evaluation_passed is not none %}
+        {% if m.evaluation_passed %}
+          <span class="chip low">✅ зачёт</span>
+        {% else %}
+          <span class="chip high">❌ не зачёт</span>
+        {% endif %}
+      {% endif %}
+    </div>
     {% endif %}
   </div>
   {% endfor %}

@@ -83,7 +83,7 @@ async def attempt_messages(attempt_id: int) -> list[dict]:
         """select m.id, m.role, m.kind, m.content, m.created_at, m.meta,
                   d.intent, d.moderation, d.reason_code, d.prompt_injection,
                   ev.passed as evaluation_passed,
-                  ac.label as ai_label, ac.status as ai_status
+                  ac.label as ai_label, ac.status as ai_status, ac.score as ai_score
            from mts_training.attempt_messages m
            left join mts_training.message_decisions d on d.message_id = m.id
            left join mts_training.attempt_evaluations ev on ev.message_id = m.id
@@ -500,6 +500,13 @@ async def admin_attempt_detail(request: Request, attempt_id: int):
         (user["id"], str(attempt_id)),
     )
     can_read = "transcript_reviewer" in (user.get("roles") or [])
+    # вероятности из reason_code (rude=..,on_topic=..) — в отдельные поля для чипов
+    import re as _re
+
+    for m in messages:
+        match = _re.search(r"rude=([\d.]+),on_topic=([\d.]+)", m.get("reason_code") or "")
+        m["rude_p"] = float(match.group(1)) if match else None
+        m["on_topic_p"] = float(match.group(2)) if match else None
     return render(
         request, "admin/attempt_detail.html", user=user, attempt=attempt,
         messages=messages, can_read=can_read, is_admin=True,
