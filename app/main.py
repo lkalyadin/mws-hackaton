@@ -17,6 +17,7 @@ from . import db, llm
 from .auth import COOKIE_NAME, current_user, hash_password, make_cookie, verify_password
 from .broker import broker
 from .config import ROOT, settings
+from .markdown import render_markdown
 from .pipeline import (
     active_ban,
     append_message,
@@ -26,6 +27,7 @@ from .pipeline import (
 )
 
 templates = Jinja2Templates(directory=str(ROOT / "app" / "templates"))
+templates.env.filters["md"] = render_markdown
 active_tasks: dict[int, asyncio.Task] = {}
 
 

@@ -113,6 +113,23 @@ textarea { resize: vertical; }
 .msg.kind-ban .bubble { background: #fef2f2; border: 1px solid #fecaca; }
 .ban-banner { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
 .msg-image { display: block; max-width: 100%; margin-top: 6px; border: 1px solid var(--line); border-radius: 10px; }
+
+/* Markdown в сообщениях бота: таблицы, списки, код */
+.msg.bot .bubble { white-space: normal; }
+.bubble p, .admin-msg-body p { margin: 0 0 8px; }
+.bubble p:last-child, .admin-msg-body p:last-child { margin-bottom: 0; }
+.bubble ul, .bubble ol, .admin-msg-body ul, .admin-msg-body ol { margin: 6px 0 8px; padding-left: 22px; }
+.bubble table, .admin-msg-body table {
+  border-collapse: collapse; margin: 10px 0; font-size: 13px;
+  display: block; max-width: 100%; overflow-x: auto; white-space: nowrap;
+}
+.bubble th, .bubble td, .admin-msg-body th, .admin-msg-body td {
+  border: 1px solid var(--line); padding: 5px 10px; text-align: left;
+}
+.bubble th, .admin-msg-body th { background: var(--soft); font-weight: 600; }
+.bubble tbody tr:nth-child(even) td, .admin-msg-body tbody tr:nth-child(even) td { background: #fbfbfc; }
+.bubble code, .admin-msg-body code { background: var(--soft); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+.bubble pre, .admin-msg-body pre { background: var(--soft); padding: 10px 12px; border-radius: 8px; overflow-x: auto; }
 .msg-meta { display: flex; gap: 6px; margin-top: 4px; }
 .chip { font-size: 11px; background: var(--soft); color: var(--muted); padding: 2px 8px; border-radius: 999px; }
 .chip.high { background: #fee2e2; color: #b91c1c; }

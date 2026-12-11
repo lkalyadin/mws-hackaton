@@ -41,7 +41,10 @@ def viz_random_expenses(attempt_id: int, key: str) -> dict:
     total = sum(values)
     max_index = max(range(count), key=lambda i: values[i])
     share = values[max_index] / total
-    rows = "\n".join(f"{name} — {_fmt_int(value)}" for name, value in zip(names, values))
+    rows = "\n".join(
+        ["| Категория | Сумма |", "|---|---|"]
+        + [f"| {name} | {_fmt_int(value)} |" for name, value in zip(names, values)]
+    )
 
     claim_kind = rng.choice(["share_true", "max_false", "share_false"])
     if claim_kind == "share_true":

@@ -28,7 +28,7 @@
   <div class="admin-msg">
     <div class="muted small">#{{ loop.index }} · {{ m.role }} · {{ m.kind or 'text' }} · {{ m.created_at.strftime('%d.%m %H:%M:%S') }}</div>
     {% if can_read %}
-      <div class="admin-msg-body">{{ m.content }}</div>
+      <div class="admin-msg-body">{% if m.role == 'bot' %}{{ m.content|md }}{% else %}{{ m.content }}{% endif %}</div>
     {% else %}
       <div class="admin-msg-body muted">[текст скрыт]</div>
     {% endif %}
