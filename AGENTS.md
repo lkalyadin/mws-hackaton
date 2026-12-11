@@ -7,9 +7,9 @@ MVP корпоративного чат-тренажёра. Сейчас обс�
 `skills/<slug>/skill.yaml` + схема с данными.
 
 Развёрнуто на VPS за Caddy:
-- `https://rudn-ai-visualisation.snegirsoft.tech` — основной адрес курса (DNS настроен,
-  сертификат Let's Encrypt выпущен), `https://<IP-хоста>:4602` — тот же стенд по IP;
-- TLS-сертификат профиля ACME shortlived продлевает сам Caddy.
+- `https://rudn-ai-visualisation.snegirsoft.tech` — единственная публичная точка входа
+  чата (старый доступ по `IP:4602` снят); файлы для скачивания — `/files/`;
+- TLS-сертификат продлевает сам Caddy.
 
 ## Структура проекта
 
@@ -104,7 +104,7 @@ exam:
 | venv | `.venv` (pip внутри, `python3-venv` в системе нет — ставили get-pip) |
 | env сервиса | `~/.config/mts-chat-bot.env` (600): `OPENCODE_GO_API_KEY`, `SESSION_SECRET`, `MTS_DB_DSN`, `MTS_ALLOWED_SCHEMAS`, `MTS_BAN_SECONDS` (30) |
 | systemd | `~/.config/systemd/user/mts-chat-bot.service` (копия из `deploy/`; graceful shutdown 10 с — SSE-соединения не рвутся сами) |
-| Caddy | блок `https://<IP-хоста>:4602` в `~/.config/caddy/Caddyfile` |
+| Caddy | сайт `rudn-ai-visualisation.snegirsoft.tech` в `~/.config/caddy/Caddyfile` (старый `IP:4602` снят; `/files/` — статика) |
 | Демо-доступы | `~/tmp/mts-chat-bot/demo-credentials.txt` (600) |
 | Учебные данные | `datasets/` (Northwind; `datasets/viz/` — CSV курса визуализации) |
 | Учебные схемы в appdb | `mts_training` (приложение), `demo_viz`, `demo_northwind`, `demo_northwind_wide`, `demo_scd`, `mts_demo_catalog` |
@@ -124,7 +124,7 @@ MTS_DEMO_PASSWORD=... .venv/bin/python scripts/seed.py   # admin + student
 systemctl --user status mts-chat-bot
 journalctl --user -u mts-chat-bot -f
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4610/login   # 200
-curl -sk -o /dev/null -w '%{http_code}\n' https://<IP-хоста>:4602/login  # 200 снаружи
+curl -s -o /dev/null -w '%{http_code}\n' https://rudn-ai-visualisation.snegirsoft.tech/login  # 200 снаружи
 ```
 
 ## Модели
