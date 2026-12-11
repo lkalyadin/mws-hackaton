@@ -26,6 +26,7 @@ from .pipeline import (
     load_attempt,
     process_message,
     start_attempt,
+    suspicious_symbols,
 )
 
 templates = Jinja2Templates(directory=str(ROOT / "app" / "templates"))
@@ -629,6 +630,11 @@ async def admin_attempt_detail(request: Request, attempt_id: int):
         match = _re.search(r"rude=([\d.]+),on_topic=([\d.]+)", m.get("reason_code") or "")
         m["rude_p"] = float(match.group(1)) if match else None
         m["on_topic_p"] = float(match.group(2)) if match else None
+        symbols = suspicious_symbols(m.get("content") or "")
+        m["suspicious_total"] = sum(symbols.values())
+        m["suspicious_names"] = ", ".join(
+            f"{name} ×{count}" for name, count in symbols.items()
+        )
     return render(
         request, "admin/attempt_detail.html", user=user, attempt=attempt,
         messages=messages, can_read=can_read, is_admin=True,

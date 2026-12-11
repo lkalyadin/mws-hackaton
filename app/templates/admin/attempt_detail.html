@@ -64,6 +64,9 @@
           <span class="chip">инъекция: {{ m.prompt_injection }}</span>
         {% endif %}
       {% endif %}
+      {% if m.suspicious_total %}
+        <span class="chip warn">⚠️ символы: {{ m.suspicious_total }} ({{ m.suspicious_names }})</span>
+      {% endif %}
       {% if m.ai_status == 'completed' %}
         {% if m.ai_label == 'insufficient_data' %}
           <span class="chip">ИИ: мало данных</span>
