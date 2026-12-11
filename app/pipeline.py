@@ -538,6 +538,20 @@ async def ai_label_thresholds() -> tuple[float, float]:
     return data.get("ai_label_medium", 0.35), data.get("ai_label_high", 0.60)
 
 
+def _typographic_dash_bump(answer: str, p_ai: float, medium: float, high: float) -> float:
+    """Эвристика: типографское тире — признак ИИ-текста (студенты не редакторы).
+
+    Одно «—»/«–» → не ниже порога «средняя», два и более → не ниже «высокая».
+    Пороги берутся из настроек админки, поэтому правило подстраивается вместе с ними.
+    """
+    dashes = answer.count("—") + answer.count("–")
+    if dashes >= 2:
+        return max(p_ai, high)
+    if dashes == 1:
+        return max(p_ai, medium)
+    return p_ai
+
+
 async def _ai_check(attempt: dict, answer: str, message_id: int) -> None:
     """Метка «вероятно сгенерировано ИИ» — только для проверяемых ответов экзамена."""
     if len(answer.strip()) < 20:
@@ -572,6 +586,7 @@ async def _ai_check(attempt: dict, answer: str, message_id: int) -> None:
         probabilities = item.get("probabilities") or {}
         p_ai = float(probabilities.get("2", probabilities.get(2, 0)) or 0)
         medium, high = await ai_label_thresholds()
+        p_ai = _typographic_dash_bump(answer, p_ai, medium, high)
         label = "high" if p_ai >= high else "medium" if p_ai >= medium else "low"
         await db.execute(
             """insert into mts_training.attempt_ai_checks (message_id, status, label, score, model_id)
