@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Статистика прохождения — Админка{% endblock %}
+{% block content %}
+<div class="admin-nav">
+  <a href="/admin">Сводка</a>
+  <a href="/admin/stats">Статистика прохождения</a>
+  <a href="/admin/moderation">Модерация</a>
+  <a href="/admin/employees">Сотрудники</a>
+  <a href="/admin/routes">Модели</a>
+  <a href="/admin/settings">Настройки</a>
+</div>
+<h1>Статистика прохождения</h1>
+<p class="muted">Нажми на логин — раскроется статистика по курсам. Нажми на курс — откроется чат с историей попытки.</p>
+{% for s in students %}
+<details class="student-card">
+  <summary>
+    <span class="student-login">{{ s.login }}</span>
+    <span class="muted">{{ s.full_name }}</span>
+    <span class="chip">курсов: {{ s.courses|length }}</span>
+    <span class="chip low">завершено: {{ s.completed }}</span>
+    <span class="chip">в работе: {{ s.in_progress }}</span>
+    {% if s.ai_label %}
+      <span class="chip {{ s.ai_label }}">ИИ по ответам: {{ {'low': 'низкая', 'medium': 'средняя', 'high': 'высокая'}[s.ai_label] }} · {{ '%.2f'|format(s.ai_avg) }} ({{ s.ai_n }} отв.)</span>
+    {% else %}
+      <span class="chip">ИИ: нет проверенных ответов</span>
+    {% endif %}
+  </summary>
+  {% if s.courses %}
+  <table class="table wide">
+    <thead>
+      <tr><th>Курс</th><th>Последняя попытка</th><th>Попыток</th><th>Вопросы</th><th>ИИ по ответам</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for c in s.courses %}
+      <tr>
+        <td>{{ c.title }} <span class="muted">· {{ c.product_name }}</span>
+          {% if c.archived_at %}<span class="chip">архив</span>{% endif %}</td>
+        <td><span class="status status-{{ c.status or 'none' }}">{{ c.status_label }}</span></td>
+        <td>{{ c.attempts_count }}</td>
+        <td>{{ c.passed_questions }}/{{ c.total_questions }}</td>
+        <td>
+          {% if c.ai_label %}
+            <span class="chip {{ c.ai_label }}">{{ {'low': 'низкая', 'medium': 'средняя', 'high': 'высокая'}[c.ai_label] }} · {{ '%.2f'|format(c.ai_avg) }}</span>
+            <span class="muted small">({{ c.ai_n }} отв.)</span>
+          {% else %}<span class="muted">—</span>{% endif %}
+        </td>
+        <td>
+          {% if c.attempt_id %}
+            <a class="small-link" href="/admin/attempts/{{ c.attempt_id }}">Открыть чат →</a>
+          {% else %}<span class="muted">не начат</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Нет активных курсов.</p>
+  {% endif %}
+</details>
+{% else %}
+<div class="card"><p class="muted">Нет студентов с назначенными курсами.</p></div>
+{% endfor %}
+{% endblock %}

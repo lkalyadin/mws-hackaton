@@ -21,6 +21,7 @@ from .config import ROOT, settings
 from .markdown import render_markdown
 from .pipeline import (
     active_ban,
+    ai_label_thresholds,
     append_message,
     load_attempt,
     process_message,
@@ -490,20 +491,110 @@ async def admin_dashboard(request: Request):
     )
 
 
-@app.get("/admin/attempts", response_class=HTMLResponse)
-async def admin_attempts(request: Request):
+STATUS_LABELS = {
+    "passed": "зачёт",
+    "in_progress": "в работе",
+    "needs_practice": "нужна практика",
+    "abandoned": "прервано",
+}
+
+
+def _ai_label(score: float | None, medium: float, high: float) -> str | None:
+    if score is None:
+        return None
+    if score >= high:
+        return "high"
+    if score >= medium:
+        return "medium"
+    return "low"
+
+
+@app.get("/admin/stats", response_class=HTMLResponse)
+async def admin_stats(request: Request):
     user = await require_admin(request)
     if isinstance(user, RedirectResponse):
         return user
-    attempts = await db.fetch_all(
-        """select a.id, a.mode, a.status, a.current_step, a.started_at, a.finished_at,
-                  e.login, e.full_name, s.title as skill_title
-           from mts_training.attempts a
-           join mts_training.employees e on e.id = a.employee_id
-           join mts_training.skills s on s.id = a.skill_id
-           order by a.started_at desc limit 200"""
+    medium, high = await ai_label_thresholds()
+    employees = await db.fetch_all(
+        """select e.id, e.login, e.full_name
+           from mts_training.employees e
+           where exists (
+               select 1 from mts_training.skill_assignments sa
+               where sa.employee_id = e.id and sa.revoked_at is null
+           )
+           order by e.login"""
     )
-    return render(request, "admin/attempts.html", user=user, attempts=attempts, is_admin=True)
+    students = []
+    for employee in employees:
+        courses = await db.fetch_all(
+            """select a.id as assignment_id, s.title, s.archived_at, p.name as product_name,
+                      last.id as attempt_id, last.status, last.questions, last.exam_state,
+                      last.started_at,
+                      (select count(*) from mts_training.attempts at
+                       where at.assignment_id = a.id) as attempts_count
+               from mts_training.skill_assignments a
+               join mts_training.skills s on s.id = a.skill_id
+               join mts_training.products p on p.id = a.product_id
+               left join lateral (
+                   select at.id, at.status, at.questions, at.exam_state, at.started_at
+                   from mts_training.attempts at
+                   where at.assignment_id = a.id
+                   order by at.id desc limit 1
+               ) last on true
+               where a.employee_id = %s and a.revoked_at is null
+               order by s.archived_at nulls first, s.title""",
+            (employee["id"],),
+        )
+        overall = await db.fetch_one(
+            """select round(avg(ac.score), 3) as avg, count(*) as n
+               from mts_training.skill_assignments a
+               join mts_training.attempts at on at.assignment_id = a.id
+               join mts_training.attempt_messages m on m.attempt_id = at.id and m.role = 'user'
+               join mts_training.attempt_ai_checks ac on ac.message_id = m.id
+               where a.employee_id = %s and ac.status = 'completed' and ac.score is not null""",
+            (employee["id"],),
+        )
+        for course in courses:
+            state = course["exam_state"] or {}
+            course["passed_questions"] = sum(
+                1 for value in state.values() if isinstance(value, dict) and value.get("passed")
+            )
+            course["total_questions"] = len(course["questions"] or [])
+            course["status_label"] = STATUS_LABELS.get(course["status"], "не начат")
+            ai = await db.fetch_one(
+                """select round(avg(ac.score), 3) as avg, count(*) as n
+                   from mts_training.attempts at
+                   join mts_training.attempt_messages m on m.attempt_id = at.id and m.role = 'user'
+                   join mts_training.attempt_ai_checks ac on ac.message_id = m.id
+                   where at.assignment_id = %s and ac.status = 'completed' and ac.score is not null""",
+                (course["assignment_id"],),
+            )
+            course["ai_avg"] = float(ai["avg"]) if ai["avg"] is not None else None
+            course["ai_n"] = ai["n"]
+            course["ai_label"] = _ai_label(course["ai_avg"], medium, high)
+        students.append(
+            {
+                "login": employee["login"],
+                "full_name": employee["full_name"],
+                "courses": courses,
+                "completed": sum(1 for c in courses if c["status"] == "passed"),
+                "in_progress": sum(1 for c in courses if c["status"] == "in_progress"),
+                "ai_avg": float(overall["avg"]) if overall["avg"] is not None else None,
+                "ai_n": overall["n"],
+                "ai_label": _ai_label(
+                    float(overall["avg"]) if overall["avg"] is not None else None, medium, high
+                ),
+            }
+        )
+    return render(request, "admin/stats.html", user=user, students=students, is_admin=True)
+
+
+@app.get("/admin/attempts")
+async def admin_attempts_redirect(request: Request):
+    user = await require_admin(request)
+    if isinstance(user, RedirectResponse):
+        return user
+    return RedirectResponse("/admin/stats", status_code=303)
 
 
 @app.get("/admin/attempts/{attempt_id}", response_class=HTMLResponse)
