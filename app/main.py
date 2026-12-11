@@ -514,7 +514,7 @@ async def admin_stats(request: Request):
     user = await require_admin(request)
     if isinstance(user, RedirectResponse):
         return user
-    medium, high = await ai_label_thresholds()
+    medium, high, _ = await ai_label_thresholds()
     employees = await db.fetch_all(
         """select e.id, e.login, e.full_name
            from mts_training.employees e
@@ -772,6 +772,9 @@ async def admin_settings(request: Request, saved: int = 0, error: str | None = N
         request, "admin/settings.html", user=user,
         medium=round(values.get("ai_label_medium", 0.35) * 100),
         high=round(values.get("ai_label_high", 0.60) * 100),
+        symbol_bonus=round(
+            values.get("ai_suspicious_bonus", values.get("ai_dash_bonus", 0.20)) * 100
+        ),
         saved=saved, error=error, is_admin=True,
     )
 
@@ -781,14 +784,21 @@ async def admin_save_settings(
     request: Request,
     ai_medium: int = Form(...),
     ai_high: int = Form(...),
+    ai_suspicious_bonus: int = Form(...),
 ):
     user = await require_admin(request)
     if isinstance(user, RedirectResponse):
         return user
     if not (0 <= ai_medium < ai_high <= 100):
         return RedirectResponse("/admin/settings?error=range", status_code=303)
+    if not (0 <= ai_suspicious_bonus <= 100):
+        return RedirectResponse("/admin/settings?error=bonus", status_code=303)
     async with db.transaction() as conn:
-        for key, value in (("ai_label_medium", ai_medium), ("ai_label_high", ai_high)):
+        for key, value in (
+            ("ai_label_medium", ai_medium),
+            ("ai_label_high", ai_high),
+            ("ai_suspicious_bonus", ai_suspicious_bonus),
+        ):
             await conn.execute(
                 """insert into mts_training.app_settings (key, value) values (%s, %s)
                    on conflict (key) do update set value=excluded.value, updated_at=now()""",

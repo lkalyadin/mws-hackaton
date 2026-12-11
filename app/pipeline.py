@@ -529,26 +529,55 @@ async def _evaluate(attempt: dict, question: dict, materialized: dict, answer: s
     raise LLMError("invalid_json", str(last_error)[:200])
 
 
-async def ai_label_thresholds() -> tuple[float, float]:
-    """(medium, high) из настроек админки; по умолчанию 0.35 / 0.60."""
+async def ai_label_thresholds() -> tuple[float, float, float]:
+    """(medium, high, suspicious_bonus) из настроек админки.
+
+    suspicious_bonus — на сколько поднимать вероятность за подозрительный символ
+    (типографское тире, многоточие «…», стрелки/маркеры, неразрывный пробел).
+    """
     rows = await db.fetch_all(
-        "select key, value from mts_training.app_settings where key in ('ai_label_medium','ai_label_high')"
+        "select key, value from mts_training.app_settings "
+        "where key in ('ai_label_medium','ai_label_high','ai_suspicious_bonus','ai_dash_bonus')"
     )
     data = {row["key"]: float(row["value"]) for row in rows}
-    return data.get("ai_label_medium", 0.35), data.get("ai_label_high", 0.60)
+    return (
+        data.get("ai_label_medium", 0.35),
+        data.get("ai_label_high", 0.60),
+        data.get("ai_suspicious_bonus", data.get("ai_dash_bonus", 0.20)),
+    )
 
 
-def _typographic_dash_bump(answer: str, p_ai: float, medium: float, high: float) -> float:
-    """Эвристика: типографское тире — признак ИИ-текста (студенты не редакторы).
+# Символы, которые студенты почти не набирают вручную (клавиатура даёт "-",
+# "...", "->" и обычный пробел), а ИИ вставляет охотно.
+SUSPICIOUS_SYMBOLS = {
+    "—": "длинное тире",
+    "–": "короткое тире",
+    "…": "многоточие одним символом",
+    "→": "стрелка",
+    "✓": "галочка",
+    "•": "маркер списка",
+    "\u00a0": "неразрывный пробел",
+}
 
-    Одно «—»/«–» → не ниже порога «средняя», два и более → не ниже «высокая».
-    Пороги берутся из настроек админки, поэтому правило подстраивается вместе с ними.
+
+def suspicious_symbols(answer: str) -> dict[str, int]:
+    counts = {name: answer.count(char) for char, name in SUSPICIOUS_SYMBOLS.items()}
+    return {name: count for name, count in counts.items() if count}
+
+
+def _suspicious_symbols_bump(
+    answer: str, p_ai: float, medium: float, high: float, bonus: float
+) -> float:
+    """Эвристика: подозрительные символы — признак ИИ-текста.
+
+    Один такой символ → вероятность medium + bonus (не больше 1.0),
+    два и более → не ниже порога «высокая».
     """
-    dashes = answer.count("—") + answer.count("–")
-    if dashes >= 2:
+    total = sum(suspicious_symbols(answer).values())
+    if total >= 2:
         return max(p_ai, high)
-    if dashes == 1:
-        return max(p_ai, medium)
+    if total == 1:
+        return max(p_ai, min(1.0, medium + bonus))
     return p_ai
 
 
@@ -585,8 +614,8 @@ async def _ai_check(attempt: dict, answer: str, message_id: int) -> None:
         item = answers.get("ai_likelihood") or {}
         probabilities = item.get("probabilities") or {}
         p_ai = float(probabilities.get("2", probabilities.get(2, 0)) or 0)
-        medium, high = await ai_label_thresholds()
-        p_ai = _typographic_dash_bump(answer, p_ai, medium, high)
+        medium, high, symbol_bonus = await ai_label_thresholds()
+        p_ai = _suspicious_symbols_bump(answer, p_ai, medium, high, symbol_bonus)
         label = "high" if p_ai >= high else "medium" if p_ai >= medium else "low"
         await db.execute(
             """insert into mts_training.attempt_ai_checks (message_id, status, label, score, model_id)

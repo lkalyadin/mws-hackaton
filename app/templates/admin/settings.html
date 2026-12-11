@@ -11,7 +11,7 @@
 </div>
 <h1>Настройки метки ИИ</h1>
 {% if saved %}<div class="alert" style="background:#f0fdf4;border-color:#bbf7d0;color:#166534">Сохранено.</div>{% endif %}
-{% if error %}<div class="alert">Пороги некорректны: нужно 0 ≤ средний &lt; высокий ≤ 100.</div>{% endif %}
+{% if error %}<div class="alert">{% if error == 'bonus' %}Бонус за символы должен быть от 0 до 100 п.п.{% else %}Пороги некорректны: нужно 0 ≤ средний &lt; высокий ≤ 100.{% endif %}</div>{% endif %}
 <div class="card">
   <p class="muted">
     Decision-модель возвращает вероятность «текст сгенерирован ИИ». Значение сравнивается
@@ -23,8 +23,13 @@
   <form method="post" action="/admin/settings" class="row" style="align-items:flex-end">
     <label>Порог «средняя», %<br><input type="number" name="ai_medium" min="0" max="99" value="{{ medium }}" required></label>
     <label>Порог «высокая», %<br><input type="number" name="ai_high" min="1" max="100" value="{{ high }}" required></label>
+    <label>Бонус за символы, п.п.<br><input type="number" name="ai_suspicious_bonus" min="0" max="100" value="{{ symbol_bonus }}" required></label>
     <button class="btn primary" type="submit">Сохранить</button>
   </form>
+  <p class="muted small" style="margin-top:10px">
+    Подозрительные символы: «—», «–», «…», «→», «✓», «•», неразрывный пробел.
+    Один такой символ поднимает вероятность до «средняя + бонус», два и более — до «высокая».
+  </p>
 </div>
 <div class="card">
   <h2>Пример</h2>
