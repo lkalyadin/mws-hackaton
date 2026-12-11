@@ -28,6 +28,9 @@ from .pipeline import (
 
 templates = Jinja2Templates(directory=str(ROOT / "app" / "templates"))
 templates.env.filters["md"] = render_markdown
+# Шаблоны обновляются только рестартом — иначе между правкой шаблона и
+# перезапуском кода возможен 500 (шаблон уже новый, фильтров/данных ещё нет).
+templates.env.auto_reload = False
 active_tasks: dict[int, asyncio.Task] = {}
 
 
