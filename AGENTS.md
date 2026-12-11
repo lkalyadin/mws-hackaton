@@ -7,8 +7,8 @@ MVP корпоративного чат-тренажёра. Сейчас обс�
 `skills/<slug>/skill.yaml` + схема с данными.
 
 Развёрнуто на VPS за Caddy:
-- `https://rudn-ai-visualisation.snegirsoft.tech` — основной адрес курса (нужна
-  A-запись DNS), `https://<IP-хоста>:4602` — тот же стенд по IP;
+- `https://rudn-ai-visualisation.snegirsoft.tech` — основной адрес курса (DNS настроен,
+  сертификат Let's Encrypt выпущен), `https://<IP-хоста>:4602` — тот же стенд по IP;
 - TLS-сертификат профиля ACME shortlived продлевает сам Caddy.
 
 ## Структура проекта
