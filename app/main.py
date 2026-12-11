@@ -5,10 +5,11 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -387,6 +388,28 @@ async def retry_message(request: Request, message_id: int):
     return JSONResponse({"ok": True})
 
 
+ASSET_NAME_RE = re.compile(r"^[a-z0-9_.-]+\.png$")
+
+
+@app.get("/attempts/{attempt_id}/assets/{name}")
+async def attempt_asset(request: Request, attempt_id: int, name: str):
+    """Картинки вопросов: только владелец попытки или админ."""
+    user = await current_user(request)
+    if not user:
+        return HTMLResponse("", status_code=401)
+    attempt = await load_attempt(attempt_id)
+    if not attempt:
+        return HTMLResponse("", status_code=404)
+    if attempt["employee_id"] != user["id"] and not is_admin(user):
+        return HTMLResponse("", status_code=403)
+    if not ASSET_NAME_RE.match(name):
+        return HTMLResponse("", status_code=404)
+    path = ROOT / "skills" / attempt["skill_slug"] / "assets" / name
+    if not path.is_file():
+        return HTMLResponse("", status_code=404)
+    return FileResponse(path, media_type="image/png")
+
+
 @app.get("/attempts/{attempt_id}/events")
 async def attempt_events(request: Request, attempt_id: int):
     user, attempt = await get_owned_attempt(request, attempt_id)
@@ -482,8 +505,8 @@ async def admin_attempt_detail(request: Request, attempt_id: int):
     if isinstance(user, RedirectResponse):
         return user
     attempt = await db.fetch_one(
-        """select a.*, e.login, e.full_name, s.title as skill_title, p.name as product_name,
-                  sv.version as skill_version
+        """select a.*, e.login, e.full_name, s.title as skill_title, s.slug as skill_slug,
+                  p.name as product_name, sv.version as skill_version
            from mts_training.attempts a
            join mts_training.employees e on e.id = a.employee_id
            join mts_training.skills s on s.id = a.skill_id

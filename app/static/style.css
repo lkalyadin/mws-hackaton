@@ -112,6 +112,7 @@ textarea { resize: vertical; }
 .msg.kind-result .bubble { background: #f0fdf4; border: 1px solid #bbf7d0; }
 .msg.kind-ban .bubble { background: #fef2f2; border: 1px solid #fecaca; }
 .ban-banner { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+.msg-image { display: block; max-width: 100%; margin-top: 6px; border: 1px solid var(--line); border-radius: 10px; }
 .msg-meta { display: flex; gap: 6px; margin-top: 4px; }
 .chip { font-size: 11px; background: var(--soft); color: var(--muted); padding: 2px 8px; border-radius: 999px; }
 .chip.high { background: #fee2e2; color: #b91c1c; }

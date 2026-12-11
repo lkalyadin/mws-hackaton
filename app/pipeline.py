@@ -12,6 +12,7 @@ from psycopg.types.json import Jsonb
 from . import db
 from .broker import broker
 from .config import settings
+from .generators import GENERATORS
 from .llm import LLMError, chat, extract_json, systemone
 
 SCHEMA_RE = re.compile(r"^[a-z_][a-z0-9_]*$")
@@ -158,14 +159,21 @@ def materialize_questions(definition: dict, attempt_id: int) -> list[dict]:
     id попытки — разным студентам достаются разные задания."""
     result = []
     for question in definition["exam"]["questions"]:
-        variants = question.get("variants") or [{}]
-        variant = variants[_variant_index(attempt_id, question["key"], len(variants))]
+        if question.get("generator"):
+            generator = GENERATORS.get(question["generator"])
+            if generator is None:
+                raise RuntimeError(f"unknown generator {question['generator']!r}")
+            variant = generator(attempt_id, question["key"])
+        else:
+            variants = question.get("variants") or [{}]
+            variant = variants[_variant_index(attempt_id, question["key"], len(variants))]
         result.append(
             {
                 "key": question["key"],
                 "outcome": question.get("outcome"),
                 "prompt": question["prompt"].format(**variant),
                 "reference": (question.get("reference") or "").format(**variant),
+                "image": variant.get("image"),
             }
         )
     return result
@@ -181,6 +189,7 @@ def attempt_questions(attempt: dict) -> list[dict]:
             "outcome": q.get("outcome"),
             "prompt": q["prompt"],
             "reference": q.get("reference") or "",
+            "image": q.get("image"),
         }
         for q in attempt["definition"]["exam"]["questions"]
     ]
@@ -248,7 +257,10 @@ async def start_attempt(employee_id: int, assignment_id: int) -> int:
         "update mts_training.attempts set questions = %s where id = %s",
         (Jsonb(questions), attempt_id),
     )
-    await append_message(attempt_id, "bot", questions[0]["prompt"], kind="question")
+    await append_message(
+        attempt_id, "bot", questions[0]["prompt"], kind="question",
+        meta={"image": questions[0]["image"]} if questions[0].get("image") else None,
+    )
     return attempt_id
 
 
@@ -611,7 +623,11 @@ async def _finish_exam(
     await append_message(attempt["id"], "bot", content, kind="feedback", meta={"passed": passed})
 
     if next_step < len(questions):
-        await append_message(attempt["id"], "bot", questions[next_step]["prompt"], kind="question")
+        next_question = questions[next_step]
+        await append_message(
+            attempt["id"], "bot", next_question["prompt"], kind="question",
+            meta={"image": next_question["image"]} if next_question.get("image") else None,
+        )
         await broker.publish(attempt["id"], "done", {"status": "in_progress"})
         return
 

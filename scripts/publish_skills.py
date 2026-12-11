@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 from app.config import settings  # noqa: E402
 
 REQUIRED_OUTCOME_FIELDS = {"id", "task"}
-REQUIRED_QUESTION_FIELDS = {"key", "outcome", "prompt", "variants", "reference", "criteria"}
+REQUIRED_QUESTION_FIELDS = {"key", "outcome", "prompt", "reference", "criteria"}
 REQUIRED_CRITERION_FIELDS = {"key", "label", "required"}
 
 
@@ -61,9 +61,31 @@ def validate(definition: dict, source: str) -> None:
             keys.add(question["key"])
             assert question["outcome"] in outcome_ids, \
                 f"вопрос {question['key']}: outcome {question['outcome']} не объявлен"
-            variants = question["variants"]
-            assert isinstance(variants, list) and variants, \
-                f"вопрос {question['key']}: нужен хотя бы один вариант"
+            has_generator = "generator" in question
+            has_variants = "variants" in question
+            assert has_generator or has_variants, \
+                f"вопрос {question['key']}: нужны variants или generator"
+            assert not (has_generator and has_variants), \
+                f"вопрос {question['key']}: либо variants, либо generator"
+            if has_generator:
+                from app.generators import GENERATORS
+
+                generator = GENERATORS.get(question["generator"])
+                assert generator is not None, \
+                    f"вопрос {question['key']}: неизвестный генератор {question['generator']!r}"
+                sample = generator(1, question["key"])
+                try:
+                    question["prompt"].format(**sample)
+                    question["reference"].format(**sample)
+                except (KeyError, IndexError, ValueError) as exc:
+                    raise SkillError(
+                        f"{source}, вопрос {question['key']}: генератор не заполняет плейсхолдеры ({exc})"
+                    )
+                variants = [sample]
+            else:
+                variants = question["variants"]
+                assert isinstance(variants, list) and variants, \
+                    f"вопрос {question['key']}: нужен хотя бы один вариант"
             for variant in variants:
                 assert isinstance(variant, dict), f"вопрос {question['key']}: вариант должен быть словарём"
                 try:
@@ -73,6 +95,11 @@ def validate(definition: dict, source: str) -> None:
                     raise SkillError(
                         f"{source}, вопрос {question['key']}: плейсхолдеры не сходятся с вариантом {variant} ({exc})"
                     )
+                image = variant.get("image")
+                if image:
+                    image_path = pathlib.Path(source).parent / "assets" / image
+                    assert image_path.is_file(), \
+                        f"вопрос {question['key']}: нет файла картинки {image_path}"
             criteria = question["criteria"]
             assert isinstance(criteria, list) and criteria, \
                 f"вопрос {question['key']}: нужны критерии"
