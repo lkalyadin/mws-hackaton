@@ -1,13 +1,15 @@
 # mts-chat-bot — правила проекта
 
-MVP корпоративного чат-тренажёра: сотрудник входит по логину (без пароля), выбирает
-навык, проходит тест в живом чате. Decision-модель классифицирует сообщения, tutor —
-объясняет теорию и проверяет ответы по рубрике, отдельная проверка помечает «похоже на
-ИИ» (не блокер), грубость — временный бан без генерации ответа.
+MVP корпоративного чат-тренажёра. Сейчас обслуживает курс **«Визуализация данных
+с использованием инструментов искусственного интеллекта»** (РУДН, модуль 1):
+студент входит по логину, проходит тест в живом чате по материалам лекции и
+домашнего задания. Система универсальна: новый курс = новый каталог
+`skills/<slug>/skill.yaml` + схема с данными.
 
-Развёрнуто на выделенном VPS за Caddy: внешний вход — `https://<IP-хоста>:4602`
-(TLS-сертификат на IP, профиль ACME shortlived, продлевает сам Caddy).
-Доменный вариант `mts-hackaton.snegirsoft.tech` заготовлен в `deploy/caddy-mts-site.caddy`.
+Развёрнуто на VPS за Caddy:
+- `https://rudh-ai-visualisation.snegirsoft.tech` — основной адрес курса (нужна
+  A-запись DNS), `https://<IP-хоста>:4602` — тот же стенд по IP;
+- TLS-сертификат профиля ACME shortlived продлевает сам Caddy.
 
 ## Структура проекта
 
@@ -19,15 +21,17 @@ mts-chat-bot/
 │   ├── llm.py              #   клиент OpenCode Go (systemone + chat), журналирование llm_calls
 │   ├── auth.py, db.py, config.py, broker.py
 │   ├── templates/, static/ #   UI (Jinja2 + минимум JS, SSE)
-├── skills/<slug>/skill.yaml   # НАВЫКИ: единая структура, см. ниже
-├── datasets/                  # учебные данные (Northwind) + генераторы выгрузок
+├── skills/<slug>/skill.yaml   # АКТИВНЫЕ навыки (единая структура, см. ниже)
+├── skills/_archive/           # старые курсы: исходники остаются, публикатор их не видит
+├── datasets/                  # учебные данные: northwind/, viz/ (CSV курса визуализации)
 ├── scripts/
 │   ├── migrate.py             # миграции migrations/*.sql (через psql)
 │   ├── seed.py                # демо-пользователи (admin с паролем)
 │   ├── publish_skills.py      # публикация навыков С ВАЛИДАЦИЕЙ структуры
 │   ├── load_northwind.py     # Northwind -> схема demo_northwind
 │   ├── load_northwind_wide.py# денормализованная выгрузка -> demo_northwind_wide
-│   └── gen_scd.py             # снимки клиентов + факты -> demo_scd
+│   ├── gen_scd.py             # снимки клиентов + факты -> demo_scd
+│   └── load_viz_datasets.py   # CSV курса визуализации -> схема demo_viz (25 таблиц)
 ├── migrations/                # DDL схемы mts_training (+ демо-каталог, баны, настройки)
 ├── config/model_routes.yaml   # приоритет моделей (decision / tutor / ai_check)
 ├── deploy/                    # systemd-юнит и Caddy-сниппет
@@ -94,7 +98,8 @@ exam:
 | systemd | `~/.config/systemd/user/mts-chat-bot.service` (копия из `deploy/`; graceful shutdown 10 с — SSE-соединения не рвутся сами) |
 | Caddy | блок `https://<IP-хоста>:4602` в `~/.config/caddy/Caddyfile` |
 | Демо-доступы | `~/tmp/mts-chat-bot/demo-credentials.txt` (600) |
-| Учебные схемы в appdb | `mts_training` (приложение), `demo_northwind`, `demo_northwind_wide`, `demo_scd`, `mts_demo_catalog` |
+| Учебные данные | `datasets/` (Northwind; `datasets/viz/` — CSV курса визуализации) |
+| Учебные схемы в appdb | `mts_training` (приложение), `demo_viz`, `demo_northwind`, `demo_northwind_wide`, `demo_scd`, `mts_demo_catalog` |
 
 ## Запуск и проверка
 
@@ -105,6 +110,7 @@ MTS_DEMO_PASSWORD=... .venv/bin/python scripts/seed.py   # admin + student
 .venv/bin/python scripts/load_northwind.py   # Northwind (14 таблиц)
 .venv/bin/python scripts/load_northwind_wide.py          # выгрузка для нормальных форм
 .venv/bin/python scripts/gen_scd.py          # SCD-лаборатория
+.venv/bin/python scripts/load_viz_datasets.py # CSV курса визуализации -> demo_viz
 .venv/bin/python scripts/publish_skills.py  # скиллы с валидацией
 
 systemctl --user status mts-chat-bot
@@ -127,6 +133,20 @@ curl -sk -o /dev/null -w '%{http_code}\n' https://<IP-хоста>:4602/login  # 
 - Free-tier из backend недоступен («free models work in OpenCode») — выключены в маршрутах.
 - Контент сотрудников — только ZDR-модели; модели, обучающиеся на данных, не использовать.
 
+## Курсы и архив
+
+- **Активный курс** — «Визуализация данных с AI» (занятие 1): скилл `viz-task`,
+  данные в схеме `demo_viz` (25 таблиц: World Bank, OWID, bank, car, wholesale).
+  Вопросы опираются на реальные датасеты (имена таблиц/полей в промпте и в снимке
+  каталога).
+- **Прошлые курсы** (`keys`, `normal-forms`, `scd`) сняты с каталога: колонка
+  `mts_training.skills.archived_at` (миграция 008), исходники перенесены в
+  `skills/_archive/` (публикатор видит только `skills/*/skill.yaml`). Попытки,
+  сообщения и статистика по ним **сохраняются** — история доступна в админке.
+- Автоназначение при входе выдаёт только неархивные скиллы.
+- **Тестовые пользователи называются `test-user-N`** и не удаляются: история
+  должна храниться. Ничего не удалять без разрешения владельца (см. ниже).
+
 ## Вход и поток
 
 - Сотрудник вводит **только логин** — статистика хранится по нему; навыки назначаются
@@ -140,6 +160,9 @@ curl -sk -o /dev/null -w '%{http_code}\n' https://<IP-хоста>:4602/login  # 
   Порог 0.6 (`INJECTION_THRESHOLD`), вероятность — в `message_decisions.prompt_injection`,
   видна админу в карточке попытки.
 - Повторных попыток на вопрос — 3; итог: passed / needs_practice + метки ИИ.
+- Вложения (картинки/файлы) **не поддерживаются**: чат принимает только текст.
+  Студент описывает график словами; загрузку скриншотов можно добавить отдельным
+  этапом (upload + vision-модель), но в текущем MVP её нет.
 
 ## Админка
 

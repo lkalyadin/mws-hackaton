@@ -158,7 +158,7 @@ async def ensure_learner(login: str) -> dict | None:
     # MVP: все опубликованные навыки доступны каждому; навык назначается со своим
     # продуктом (products по skills.default_product_id), не более одного на навык.
     skills = await db.fetch_all(
-        "select id, default_product_id from mts_training.skills order by id"
+        "select id, default_product_id from mts_training.skills where archived_at is null order by id"
     )
     fallback_product = await db.fetch_one("select id from mts_training.products order by id limit 1")
     for skill in skills:
@@ -253,6 +253,7 @@ async def catalog(request: Request):
                 select at2.id, at2.status, at2.mode from mts_training.attempts at2
                 where at2.assignment_id = a.id order by at2.id desc limit 1
            ) last on true
+           where s.archived_at is null
            order by s.title""",
         (user["id"],),
     )
@@ -570,7 +571,9 @@ async def admin_employees(request: Request):
            left join mts_training.user_roles r on r.employee_id = e.id
            group by e.id order by e.login"""
     )
-    skills = await db.fetch_all("select id, title from mts_training.skills order by title")
+    skills = await db.fetch_all(
+        "select id, title from mts_training.skills where archived_at is null order by title"
+    )
     products = await db.fetch_all("select id, name from mts_training.products order by name")
     return render(
         request, "admin/employees.html", user=user, employees=employees,
