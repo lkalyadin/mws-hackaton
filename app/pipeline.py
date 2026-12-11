@@ -174,6 +174,7 @@ def materialize_questions(definition: dict, attempt_id: int) -> list[dict]:
                 "prompt": question["prompt"].format(**variant),
                 "reference": (question.get("reference") or "").format(**variant),
                 "image": variant.get("image"),
+                "chart": variant.get("chart"),
             }
         )
     return result
@@ -190,9 +191,19 @@ def attempt_questions(attempt: dict) -> list[dict]:
             "prompt": q["prompt"],
             "reference": q.get("reference") or "",
             "image": q.get("image"),
+            "chart": q.get("chart"),
         }
         for q in attempt["definition"]["exam"]["questions"]
     ]
+
+
+def question_meta(question: dict) -> dict | None:
+    meta: dict = {}
+    if question.get("image"):
+        meta["image"] = question["image"]
+    if question.get("chart"):
+        meta["chart"] = question["chart"]
+    return meta or None
 
 
 def question_def(attempt: dict, key: str) -> dict | None:
@@ -259,7 +270,7 @@ async def start_attempt(employee_id: int, assignment_id: int) -> int:
     )
     await append_message(
         attempt_id, "bot", questions[0]["prompt"], kind="question",
-        meta={"image": questions[0]["image"]} if questions[0].get("image") else None,
+        meta=question_meta(questions[0]),
     )
     return attempt_id
 
@@ -455,13 +466,16 @@ def _eval_prompt(attempt: dict, question: dict, materialized: dict, answer: str)
     system = (
         "Ты — строгий, но доброжелательный экзаменатор. Оцени ответ сотрудника по критериям. "
         "Верни ТОЛЬКО JSON без пояснений и markdown: "
-        '{"criteria":{"<key>":true|false},"feedback":"1-3 предложения по-русски","passed":true|false}. '
+        '{"criteria":{"<key>":true|false},"feedback":"2-4 предложения по-русски","passed":true|false}. '
         "В criteria должны быть ВСЕ ключи из списка, каждое значение — булево. "
-        "passed=true только если выполнены все обязательные критерии."
+        "passed=true только если выполнены все обязательные критерии. "
+        "feedback — живой связный комментарий (НЕ чек-лист): что в ответе верно, "
+        "чего не хватает или что стоит уточнить, и как улучшить формулировку. "
+        "Не перечисляй критерии по пунктам и не используй ✅/❌."
     )
     user = (
         f"Вопрос: {materialized['prompt']}\n\n"
-        f"Критерии:\n{criteria_lines}\n\n"
+        f"Критерии (для твоей внутренней оценки, не выводи их списком):\n{criteria_lines}\n\n"
         f"Эталонный ориентир: {materialized['reference']}\n\n"
         f"Каталог данных продукта:\n{catalog_excerpt(attempt.get('catalog'), 3500)}\n\n"
         f"Ответ сотрудника:\n{answer}"
@@ -488,12 +502,28 @@ async def _evaluate(attempt: dict, question: dict, materialized: dict, answer: s
             if not isinstance(criteria, dict):
                 raise ValueError("criteria missing")
             parsed: dict[str, bool] = {}
-            for c in question.get("criteria", []):
-                value = criteria.get(c["key"])
-                parsed[c["key"]] = bool(value)
+            detail: list[dict] = []
+            for criterion in question.get("criteria", []):
+                value = bool(criteria.get(criterion["key"]))
+                parsed[criterion["key"]] = value
+                detail.append(
+                    {
+                        "key": criterion["key"],
+                        "label": criterion["label"],
+                        "required": bool(criterion.get("required")),
+                        "outcome": criterion.get("outcome"),
+                        "passed": value,
+                    }
+                )
             passed = all(parsed[c["key"]] for c in question.get("criteria", []) if c.get("required"))
             feedback = str(data.get("feedback") or "").strip() or "Ответ принят."
-            return {"criteria": parsed, "passed": passed, "feedback": feedback, "model": model}
+            return {
+                "criteria": parsed,
+                "detail": detail,
+                "passed": passed,
+                "feedback": feedback,
+                "model": model,
+            }
         except (ValueError, LLMError) as exc:
             last_error = exc
     raise LLMError("invalid_json", str(last_error)[:200])
@@ -562,6 +592,7 @@ async def _ai_check(attempt: dict, answer: str, message_id: int) -> None:
 
 
 def _criteria_text(question: dict, parsed: dict[str, bool]) -> str:
+    """Оставлено для совместимости; студенту чек-лист не показывается."""
     marks = ["✅" if parsed.get(c["key"]) else "❌" for c in question.get("criteria", [])]
     lines = [
         f"{mark} {c['label']}" for c, mark in zip(question.get("criteria", []), marks)
@@ -596,8 +627,9 @@ async def _finish_exam(
         next_step = step + 1 if advance else step
 
         if next_step >= len(questions):
-            all_passed = all((state.get(q["key"]) or {}).get("passed") for q in questions)
-            status = "passed" if all_passed else "needs_practice"
+            required = int(definition["exam"].get("pass_min_questions", len(questions)))
+            passed_count = sum(1 for q in questions if (state.get(q["key"]) or {}).get("passed"))
+            status = "passed" if passed_count >= required else "needs_practice"
             await conn.execute(
                 """update mts_training.attempts
                    set status=%s, current_step=%s, exam_state=%s, revision=revision+1,
@@ -619,14 +651,15 @@ async def _finish_exam(
         header = "⚠️ Попытки по вопросу закончились — идём дальше."
     else:
         header = "Пока не зачёт. Попробуй ещё раз, уточни ответ."
-    content = f"{header}\n\n{_criteria_text(question, criteria)}\n\n{feedback}"
+    # Студенту — только связный комментарий; чек-лист критериев живёт в админке.
+    content = f"{header}\n\n{feedback}"
     await append_message(attempt["id"], "bot", content, kind="feedback", meta={"passed": passed})
 
     if next_step < len(questions):
         next_question = questions[next_step]
         await append_message(
             attempt["id"], "bot", next_question["prompt"], kind="question",
-            meta={"image": next_question["image"]} if next_question.get("image") else None,
+            meta=question_meta(next_question),
         )
         await broker.publish(attempt["id"], "done", {"status": "in_progress"})
         return
@@ -645,6 +678,7 @@ async def _finish_exam(
 
     summary_lines = [
         f"Итог: {'зачёт' if status == 'passed' else 'нужно ещё попрактиковаться'}.",
+        f"Пройдено вопросов: {passed_count} из {len(questions)} (для зачёта нужно {required}).",
         "",
         "Вопросы:",
     ]
@@ -785,12 +819,19 @@ async def process_message(attempt_id: int, message_id: int) -> None:
     evaluation = await _evaluate(attempt, question, materialized, text, message_id)
     await db.execute(
         """insert into mts_training.attempt_evaluations
-             (message_id, criteria, passed, feedback, model_id)
-           values (%s, %s, %s, %s, %s)
+             (message_id, criteria, criteria_detail, passed, feedback, model_id)
+           values (%s, %s, %s, %s, %s, %s)
            on conflict (message_id) do update
-             set criteria=excluded.criteria, passed=excluded.passed,
-                 feedback=excluded.feedback, model_id=excluded.model_id""",
-        (message_id, Jsonb(evaluation["criteria"]), evaluation["passed"], evaluation["feedback"], evaluation["model"]),
+             set criteria=excluded.criteria, criteria_detail=excluded.criteria_detail,
+                 passed=excluded.passed, feedback=excluded.feedback, model_id=excluded.model_id""",
+        (
+            message_id,
+            Jsonb(evaluation["criteria"]),
+            Jsonb(evaluation["detail"]),
+            evaluation["passed"],
+            evaluation["feedback"],
+            evaluation["model"],
+        ),
     )
 
     await _finish_exam(

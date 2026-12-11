@@ -41,7 +41,13 @@ def _add_table_separators(text: str) -> str:
             if len(block) >= 2 and not _SEPARATOR.match(block[1]):
                 columns = max(_columns(line), 1)
                 block.insert(1, "| " + " | ".join(["---"] * columns) + " |")
+            # таблица должна начинаться с нового блока (иначе markdown считает
+            # её продолжением списка/абзаца)
+            if result and result[-1].strip():
+                result.append("")
             result.extend(block)
+            if cursor < len(lines) and lines[cursor].strip() and "|" not in lines[cursor]:
+                result.append("")
             index = cursor
         else:
             result.append(line)

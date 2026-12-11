@@ -16,6 +16,7 @@ from fastapi.templating import Jinja2Templates
 from . import db, llm
 from .auth import COOKIE_NAME, current_user, hash_password, make_cookie, verify_password
 from .broker import broker
+from .charts import render_chart
 from .config import ROOT, settings
 from .markdown import render_markdown
 from .pipeline import (
@@ -28,6 +29,7 @@ from .pipeline import (
 
 templates = Jinja2Templates(directory=str(ROOT / "app" / "templates"))
 templates.env.filters["md"] = render_markdown
+templates.env.filters["chart"] = render_chart
 # Шаблоны обновляются только рестартом — иначе между правкой шаблона и
 # перезапуском кода возможен 500 (шаблон уже новый, фильтров/данных ещё нет).
 templates.env.auto_reload = False
@@ -88,7 +90,7 @@ async def attempt_messages(attempt_id: int) -> list[dict]:
     return await db.fetch_all(
         """select m.id, m.role, m.kind, m.content, m.created_at, m.meta,
                   d.intent, d.moderation, d.reason_code, d.prompt_injection,
-                  ev.passed as evaluation_passed,
+                  ev.passed as evaluation_passed, ev.criteria_detail as evaluation_detail,
                   ac.label as ai_label, ac.status as ai_status, ac.score as ai_score
            from mts_training.attempt_messages m
            left join mts_training.message_decisions d on d.message_id = m.id

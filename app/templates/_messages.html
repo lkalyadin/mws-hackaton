@@ -20,6 +20,7 @@
     {% if m.kind == 'feedback' %}<div class="msg-label">Проверка ответа</div>{% endif %}
     {% if m.kind == 'result' %}<div class="msg-label">Итог</div>{% endif %}
     <div class="bubble">{{ m.content|md }}</div>
+    {% if m.meta and m.meta.chart %}{{ m.meta.chart|chart }}{% endif %}
     {% if m.meta and m.meta.image %}
     <img class="msg-image" src="/attempts/{{ attempt.id }}/assets/{{ m.meta.image }}" alt="График к вопросу">
     {% endif %}

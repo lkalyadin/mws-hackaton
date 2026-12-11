@@ -32,8 +32,18 @@
     {% else %}
       <div class="admin-msg-body muted">[текст скрыт]</div>
     {% endif %}
+    {% if m.meta and m.meta.chart %}{{ m.meta.chart|chart }}{% endif %}
     {% if m.meta and m.meta.image %}
       <img class="msg-image" src="/attempts/{{ attempt.id }}/assets/{{ m.meta.image }}" alt="График к вопросу">
+    {% endif %}
+    {% if m.evaluation_detail %}
+    <div class="criteria-list">
+      {% for c in m.evaluation_detail %}
+      <div class="criterion {{ 'ok' if c.passed else 'fail' }}">
+        {{ '✓' if c.passed else '✗' }} {{ c.label }}{% if c.required %} <span class="muted">(обязательный)</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
     {% endif %}
     {% if m.role == 'user' %}
     <div class="msg-meta">

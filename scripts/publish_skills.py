@@ -100,6 +100,23 @@ def validate(definition: dict, source: str) -> None:
                     image_path = pathlib.Path(source).parent / "assets" / image
                     assert image_path.is_file(), \
                         f"вопрос {question['key']}: нет файла картинки {image_path}"
+                chart = variant.get("chart")
+                if chart:
+                    assert isinstance(chart, dict) and chart.get("type") in {"bar", "line", "pie"}, \
+                        f"вопрос {question['key']}: chart должен быть словарём с type bar/line/pie"
+                    assert isinstance(chart.get("labels"), list) and chart["labels"], \
+                        f"вопрос {question['key']}: chart.labels должен быть непустым списком"
+                    if chart["type"] == "line":
+                        series = chart.get("series")
+                        assert isinstance(series, list) and series, \
+                            f"вопрос {question['key']}: chart.series нужен для line"
+                        for item in series:
+                            assert len(item.get("values", [])) == len(chart["labels"]), \
+                                f"вопрос {question['key']}: длина series не совпадает с labels"
+                    else:
+                        values = chart.get("values")
+                        assert isinstance(values, list) and len(values) == len(chart["labels"]), \
+                            f"вопрос {question['key']}: chart.values не совпадает с labels"
             criteria = question["criteria"]
             assert isinstance(criteria, list) and criteria, \
                 f"вопрос {question['key']}: нужны критерии"

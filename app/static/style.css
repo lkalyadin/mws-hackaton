@@ -113,6 +113,11 @@ textarea { resize: vertical; }
 .msg.kind-ban .bubble { background: #fef2f2; border: 1px solid #fecaca; }
 .ban-banner { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
 .msg-image { display: block; max-width: 100%; margin-top: 6px; border: 1px solid var(--line); border-radius: 10px; }
+.msg-chart { display: block; width: 100%; max-width: 680px; height: auto; margin-top: 8px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px; box-sizing: border-box; }
+.criteria-list { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.criterion { padding: 2px 0; }
+.criterion.ok { color: #15803d; }
+.criterion.fail { color: #b91c1c; }
 
 /* Markdown в сообщениях бота: таблицы, списки, код */
 .msg.bot .bubble { white-space: normal; }
