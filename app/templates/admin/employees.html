@@ -61,7 +61,8 @@
 </div>
 <div class="card">
   <h2>Список</h2>
-  <table class="table wide">
+  <div class="table-scroll">
+  <table class="table">
     <thead><tr><th>Логин</th><th>ФИО</th><th>Роли</th><th>Назначений</th><th>Активен</th></tr></thead>
     <tbody>
     {% for e in employees %}
@@ -75,5 +76,6 @@
     {% endfor %}
     </tbody>
   </table>
+  </div>
 </div>
 {% endblock %}

@@ -26,7 +26,8 @@
     {% endif %}
   </summary>
   {% if s.courses %}
-  <table class="table wide">
+  <div class="table-scroll">
+  <table class="table">
     <thead>
       <tr><th>Курс</th><th>Последняя попытка</th><th>Попыток</th><th>Вопросы</th><th>ИИ по ответам</th><th></th></tr>
     </thead>
@@ -53,6 +54,7 @@
     {% endfor %}
     </tbody>
   </table>
+  </div>
   {% else %}
   <p class="muted">Нет активных курсов.</p>
   {% endif %}

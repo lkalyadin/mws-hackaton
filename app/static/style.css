@@ -135,7 +135,7 @@ textarea { resize: vertical; }
 .bubble tbody tr:nth-child(even) td, .admin-msg-body tbody tr:nth-child(even) td { background: #fbfbfc; }
 .bubble code, .admin-msg-body code { background: var(--soft); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
 .bubble pre, .admin-msg-body pre { background: var(--soft); padding: 10px 12px; border-radius: 8px; overflow-x: auto; }
-.msg-meta { display: flex; gap: 6px; margin-top: 4px; }
+.msg-meta { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
 .chip { font-size: 11px; background: var(--soft); color: var(--muted); padding: 2px 8px; border-radius: 999px; }
 .chip.high { background: #fee2e2; color: #b91c1c; }
 .chip.medium { background: #ffedd5; color: var(--warn); }
@@ -182,10 +182,18 @@ tr.disabled { opacity: .5; }
   list-style: none;
 }
 .student-card summary::-webkit-details-marker { display: none; }
-.student-card summary::before { content: "▸"; color: var(--muted); }
-.student-card[open] summary::before { content: "▾"; }
+.student-card summary::before {
+  content: ""; width: 0; height: 0; flex: none;
+  border-left: 5px solid var(--muted);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform .15s ease;
+}
+.student-card[open] summary::before { transform: rotate(90deg); }
 .student-login { font-weight: 700; font-size: 16px; }
 .student-card table { margin-top: 12px; }
+.table-scroll { overflow-x: auto; }
+.table-scroll table { min-width: 560px; }
 
 .admin-msg { border-bottom: 1px solid var(--line); padding: 10px 0; }.admin-msg-body { white-space: pre-wrap; }
 .moderation-text { background: var(--soft); border-radius: 8px; padding: 10px 12px; margin: 8px 0; white-space: pre-wrap; }
@@ -194,4 +202,14 @@ tr.disabled { opacity: .5; }
   .msg { max-width: 95%; }
   .attempt-head { flex-direction: column; }
   .chat-form { flex-direction: column; align-items: stretch; }
+  .topbar { padding: 8px 12px; }
+  .brand { font-size: 15px; }
+  .topbar nav { gap: 10px; font-size: 13px; }
+  .container { padding: 14px 12px 50px; }
+  h1 { font-size: 20px; }
+  .student-card { padding: 12px; }
+  .student-card summary { gap: 8px; }
+  .admin-nav { gap: 10px; font-size: 13px; }
+  .chat { max-height: 62vh; }
+  .bubble { font-size: 15px; }
 }

@@ -16,7 +16,7 @@
   </div>
   {% else %}
   <div class="msg bot kind-{{ m.kind or 'text' }}">
-    {% if m.kind == 'question' %}<div class="msg-label">❓ Вопрос экзамена</div>{% endif %}
+    {% if m.kind == 'question' %}<div class="msg-label">Вопрос экзамена</div>{% endif %}
     {% if m.kind == 'feedback' %}<div class="msg-label">Проверка ответа</div>{% endif %}
     {% if m.kind == 'result' %}<div class="msg-label">Итог</div>{% endif %}
     <div class="bubble">{{ m.content|md }}</div>
